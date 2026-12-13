@@ -5,12 +5,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import shutil
 import sys
-from datetime import datetime
 from pathlib import Path
 
-from . import analysis, db, feed, history, importer, parse, server
+from . import analysis, db, feed, history, importer, parse
 
 
 def _json(payload: object) -> None:
@@ -199,87 +197,6 @@ def cmd_export_csv(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_export(args: argparse.Namespace) -> int:
-    con = db.connect()
-    try:
-        keys = analysis.months_available(con)
-        months = [
-            {"key": key,
-             "label": datetime.strptime(key, "%Y-%m").strftime("%B %Y")}
-            for key in keys
-        ]
-        desk: dict[str, list] = {}
-        events: dict[str, list] = {}
-        for key in keys:
-            year, month = (int(part) for part in key.split("-"))
-            desk[key] = analysis.big4_month(con, year, month, args.tz)
-            events[key] = analysis.month_playbook(
-                con, year, month, args.tz, "all", None, None
-            )
-    finally:
-        con.close()
-
-    payload = {
-        "generated_at": db.now_iso(),
-        "timezone": args.tz,
-        "months": months,
-        "desk": desk,
-        "events": events,
-    }
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "data.json").write_text(
-        json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    shutil.copyfile(
-        Path(__file__).resolve().parent / "web" / "mobile.html",
-        out / "index.html",
-    )
-    (out / "_headers").write_text(
-        "/data.json\n  Cache-Control: no-store\n\n/*\n  X-Content-Type-Options: nosniff\n",
-        encoding="utf-8",
-    )
-    (out / "robots.txt").write_text("User-agent: *\nAllow: /\n", encoding="utf-8")
-    print(f"exported {len(keys)} months to {out}")
-    return 0
-
-
-def cmd_serve(args: argparse.Namespace) -> int:
-    server.serve(args.host, args.port)
-    return 0
-
-
-def cmd_backfill(args: argparse.Namespace) -> int:
-    aliases = {
-        "CPI": {"USD.CPI_MOM", "USD.CORE_CPI_MOM"},
-        "PPI": {"USD.PPI_MOM", "USD.CORE_PPI_MOM"},
-        "NFP": {"USD.NFP"},
-        "FOMC": {"USD.FED_FUNDS"},
-    }
-    only = None
-    if args.only:
-        only = set()
-        for part in args.only.split(","):
-            token = part.strip().upper()
-            if not token:
-                continue
-            only |= aliases.get(token, {token})
-    con = db.connect()
-    try:
-        summary = history.backfill(con, only)
-    finally:
-        con.close()
-    for item in summary:
-        if item["error"]:
-            print(f"{item['key']}: ERROR {item['error']}")
-        else:
-            upcoming = " · next release stored" if item.get("upcoming") else ""
-            print(f"{item['key']}: {item['rows']} rows · {item['inserted']} new"
-                  f" · {item['updated']} updated{upcoming}")
-    return 0
-
-
 def cmd_app(args: argparse.Namespace) -> int:
     from . import gui  # imported lazily so the CLI works without a display
 
@@ -322,15 +239,7 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--json", action="store_true")
     play.set_defaults(func=cmd_playbook)
 
-    srv = sub.add_parser("serve", help="run the JSON API (no UI)")
-    srv.add_argument("--host", default="0.0.0.0")
-    srv.add_argument("--port", type=int, default=8099)
-    srv.set_defaults(func=cmd_serve)
 
-    exporter = sub.add_parser("export", help="build the static site")
-    exporter.add_argument("--out", default="site")
-    exporter.add_argument("--tz", default="Africa/Nairobi")
-    exporter.set_defaults(func=cmd_export)
 
     export_csv = sub.add_parser("export-csv", help="dump events to CSV")
     export_csv.add_argument("path")

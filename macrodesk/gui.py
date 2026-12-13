@@ -74,6 +74,7 @@ class App(tk.Tk):
         self.geometry("1200x680+70+30")
         self.minsize(1000, 640)
         self.configure(bg=BG)
+        self._set_icon()
         self.option_add("*TCombobox*Listbox.background", PANEL)
         self.option_add("*TCombobox*Listbox.foreground", TEXT)
         self.option_add("*TCombobox*Listbox.selectBackground", "#1b2a3d")
@@ -95,6 +96,21 @@ class App(tk.Tk):
         self.tree.focus_set()
         self._startup_sync()
         self.after(REFRESH_MS, self._tick)
+
+    def _set_icon(self) -> None:
+        size = 64
+        icon = tk.PhotoImage(width=size, height=size)
+        icon.put(BG, to=(0, 0, size, size))
+
+        def candle(cx: int, top: int, bottom: int,
+                   body_top: int, body_bottom: int, colour: str) -> None:
+            icon.put(colour, to=(cx - 1, top, cx + 2, bottom))
+            icon.put(colour, to=(cx - 6, body_top, cx + 7, body_bottom))
+
+        candle(20, 10, 50, 18, 40, GREEN)
+        candle(43, 16, 58, 26, 48, RED)
+        self.iconphoto(True, icon)
+        self._icon = icon
 
     # ------------------------------------------------------------------ theme
     def _styles(self) -> None:

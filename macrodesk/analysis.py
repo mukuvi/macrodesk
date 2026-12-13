@@ -1,0 +1,527 @@
+"""Surprise maths and the per-event playbook."""
+
+from __future__ import annotations
+
+import statistics
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from . import catalog, parse
+
+# One reporting tick per unit. This is what makes a surprise "meaningful":
+# 0.1 percentage points, 5 thousand jobs, 1 billion, and 1% of a plain index.
+MEANINGFUL = {"%": 0.1, "K": 5.0, "M": 0.1, "B": 1.0, "T": 0.01, "": 0.1}
+
+Z_MIN_SAMPLES = 5
+
+
+def meaningful(unit: str, forecast: float | None) -> float:
+    if unit == "":
+        if forecast is not None and float(forecast).is_integer():
+            return 1.0  # vote counts, policy rates quoted whole, etc.
+        if forecast:
+            return max(0.1, abs(forecast) * 0.01)
+        return 0.1
+    return MEANINGFUL.get(unit, 0.1)
+
+
+def resolved_rows(con: sqlite3.Connection, key: str, exclude_id: int | None = None) -> list[sqlite3.Row]:
+    sql = (
+        "select * from events where event_key = ? and actual is not null"
+        " and forecast is not null"
+    )
+    args: list[object] = [key]
+    if exclude_id is not None:
+        sql += " and id <> ?"
+        args.append(exclude_id)
+    sql += " order by scheduled_at"
+    seen: set[str] = set()
+    unique: list[sqlite3.Row] = []
+    for row in con.execute(sql, args):
+        day = row["scheduled_at"][:10]
+        if day in seen:
+            continue
+        seen.add(day)
+        unique.append(row)
+    return unique
+
+
+def _classify(surprise: float, threshold: float) -> str:
+    if abs(surprise) < threshold - 1e-9:
+        return "in-line"
+    return "hot" if surprise > 0 else "soft"
+
+
+def _zscore(surprise: float, history: list[float]) -> float | None:
+    if len(history) < Z_MIN_SAMPLES:
+        return None
+    sigma = statistics.pstdev(history)
+    if sigma == 0:
+        return None
+    return (surprise - statistics.mean(history)) / sigma
+
+
+def _to_local(iso: str, tz: str) -> str:
+    try:
+        zone = ZoneInfo(tz)
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = timezone.utc
+        tz = "UTC"
+    try:
+        moment = datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return iso
+    return moment.astimezone(zone).strftime("%a %d %b %H:%M") + f" {tz.split('/')[-1]}"
+
+
+def _direction(slug: str, surprise: float, threshold: float) -> str:
+    if abs(surprise) < threshold - 1e-9:
+        return "flat"
+    hawkish = surprise > 0
+    if slug in catalog.DOVISH_WHEN_HIGHER or slug.startswith("UNEMPLOYMENT"):
+        hawkish = not hawkish
+    return "hawkish" if hawkish else "dovish"
+
+
+def _stance(currency: str, direction: str, category: str) -> str:
+    if direction == "flat":
+        return f"{currency} priced in · flat"
+    stronger = direction == "hawkish"
+    text = f"{currency} {'firmer' if stronger else 'softer'}"
+    if currency == "USD" and category in catalog.RISK_CATEGORIES:
+        text += " · gold offered" if stronger else " · gold bid"
+    return text
+
+
+def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) -> dict:
+    """A statistical projection, not a forecast of the print.
+
+    It shifts the consensus by the median past surprise and turns the resolved
+    surprises into empirical probabilities. With fewer than `min_samples`
+    resolved prints it says so instead of inventing confidence.
+    """
+    unit = row["unit"] or ""
+    forecast = row["forecast"]
+    if forecast is None:
+        return {
+            "samples": 0,
+            "ready": False,
+            "note": "No consensus published.",
+            "call": "WAIT",
+            "call_note": "No consensus yet; there is nothing to anchor a call.",
+        }
+
+    rows = resolved_rows(con, row["event_key"], exclude_id=row["id"])
+    surprises = [float(r["actual"]) - float(r["forecast"]) for r in rows]
+    samples = len(surprises)
+    if samples < min_samples:
+        return {
+            "samples": samples,
+            "ready": False,
+            "note": f"Collecting history ({samples}/{min_samples} resolved surprises).",
+            "call": "WAIT",
+            "call_note": "Not enough resolved surprises to call a direction.",
+        }
+
+    threshold = meaningful(unit, forecast)
+    median = statistics.median(surprises)
+    mean = statistics.mean(surprises)
+    sigma = statistics.pstdev(surprises) if samples > 1 else 0.0
+    projected = parse.round_for_unit(float(forecast) + median, unit)
+    counts = {"soft": 0, "in-line": 0, "hot": 0}
+    for surprise in surprises:
+        counts[_classify(surprise, threshold)] += 1
+
+    slug = catalog.slug_of(row["event_key"])
+    lean = _direction(slug, median, threshold)
+    confidence = "low" if samples < 6 else "medium" if samples < 12 else "moderate"
+
+    edge = counts["soft"] / samples - counts["hot"] / samples
+    if row["currency"] == "USD" and row["category"] in catalog.RISK_CATEGORIES:
+        instrument = "GOLD"
+        if edge >= 0.2:
+            call = "BUY GOLD"
+        elif edge <= -0.2:
+            call = "SELL GOLD"
+        else:
+            call = "NO TRADE"
+    else:
+        instrument = row["currency"]
+        if edge >= 0.2:
+            call = f"BUY {row['currency']}"
+        elif edge <= -0.2:
+            call = f"SELL {row['currency']}"
+        else:
+            call = "NO TRADE"
+
+    call_note = "Statistical lean, not investment advice."
+    if call == "BUY GOLD":
+        call_reason = ("The dollar has been coming in weaker than forecast, and a "
+                       "weaker dollar usually lifts gold. That is why this is a buy.")
+    elif call == "SELL GOLD":
+        call_reason = ("The dollar has been coming in stronger than forecast, and a "
+                       "stronger dollar usually pushes gold down. That is why this "
+                       "is a sell.")
+    elif call.startswith("BUY"):
+        call_reason = (f"{row['currency']} keeps beating forecasts, so the call is "
+                       f"buy {row['currency']}.")
+    elif call.startswith("SELL"):
+        call_reason = (f"{row['currency']} keeps missing forecasts, so the call is "
+                       f"sell {row['currency']}.")
+    else:
+        call_reason = ("The dollar has surprised both ways about equally, so there "
+                       "is no clear side. Stay out.")
+    if row["actual"] is not None:
+        call = "RELEASED"
+        call_note = "Already released."
+        call_reason = "Already released. The actual result is shown above."
+
+    return {
+        "samples": samples,
+        "ready": True,
+        "projected": projected,
+        "median_surprise": round(median, 4),
+        "mean_surprise": round(mean, 4),
+        "sigma": round(sigma, 4),
+        "p_soft": round(counts["soft"] / samples, 3),
+        "p_inline": round(counts["in-line"] / samples, 3),
+        "p_hot": round(counts["hot"] / samples, 3),
+        "lean": lean,
+        "lean_text": _stance(row["currency"], lean, row["category"]),
+        "confidence": confidence,
+        "call": call,
+        "call_edge": round(edge, 3),
+        "instrument": instrument,
+        "call_note": call_note,
+        "call_reason": call_reason,
+        "note": f"Projection from {samples} past surprises; consensus is still the market's expectation.",
+    }
+
+
+def _row_dict(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "event_key": row["event_key"],
+        "title": row["title"],
+        "currency": row["currency"],
+        "category": row["category"],
+        "impact": row["impact"],
+        "scheduled_at": row["scheduled_at"],
+        "actual": row["actual"],
+        "forecast": row["forecast"],
+        "previous": row["previous"],
+        "unit": row["unit"],
+        "released_at": row["released_at"],
+        "source_url": row["source_url"],
+    }
+
+
+def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairobi") -> dict:
+    slug = catalog.slug_of(row["event_key"])
+    unit = row["unit"] or ""
+    forecast = row["forecast"]
+    actual = row["actual"]
+    threshold = meaningful(unit, forecast)
+
+    history_rows = resolved_rows(con, row["event_key"], exclude_id=row["id"])
+    history_surprises = [float(r["actual"]) - float(r["forecast"]) for r in history_rows]
+    history = [
+        {
+            "when": r["scheduled_at"],
+            "actual": r["actual"],
+            "forecast": r["forecast"],
+            "surprise": round(float(r["actual"]) - float(r["forecast"]), 4),
+            "classification": _classify(float(r["actual"]) - float(r["forecast"]), threshold),
+        }
+        for r in history_rows[-8:]
+    ]
+
+    result = {
+        **_row_dict(row),
+        "scheduled_local": _to_local(row["scheduled_at"], tz),
+        "timezone": tz,
+        "state": "released" if actual is not None else "upcoming",
+        "threshold": round(threshold, 4),
+        "history": history,
+        "samples": len(history_surprises),
+        "history_median": (
+            round(statistics.median(history_surprises), 4)
+            if history_surprises else None
+        ),
+        "surprise": None,
+        "z": None,
+        "classification": None,
+        "lines": [],
+        "projection": projection(con, row),
+        "not_a_prediction": (
+            "Consensus and thresholds, plus a statistical projection from past "
+            "surprises. The print itself is never predicted."
+        ),
+    }
+
+    if forecast is None:
+        result["lines"] = ["No consensus published for this event yet."]
+        return result
+
+    if actual is not None:
+        surprise = float(actual) - float(forecast)
+        classification = _classify(surprise, threshold)
+        direction = _direction(slug, surprise, threshold)
+        result.update(
+            {
+                "surprise": round(surprise, 4),
+                "z": _zscore(surprise, history_surprises),
+                "classification": classification,
+                "direction": direction,
+                "lines": [
+                    f"{parse.format_value(float(actual), unit)} vs "
+                    f"{parse.format_value(float(forecast), unit)} consensus → "
+                    f"{_stance(row['currency'], direction, row['category'])}"
+                ],
+            }
+        )
+        return result
+
+    low = parse.round_for_unit(float(forecast) - threshold, unit)
+    high = parse.round_for_unit(float(forecast) + threshold, unit)
+    below = _direction(slug, -threshold, threshold)
+    above = _direction(slug, threshold, threshold)
+    result.update(
+        {
+            "soft_at": low,
+            "hot_at": high,
+            "direction_below": below,
+            "direction_above": above,
+            "lines": [
+                f"≤ {parse.format_value(low, unit)} → {_stance(row['currency'], below, row['category'])}",
+                f"{parse.format_value(float(forecast), unit)} consensus → "
+                f"{_stance(row['currency'], 'flat', row['category'])}",
+                f"≥ {parse.format_value(high, unit)} → {_stance(row['currency'], above, row['category'])}",
+            ],
+        }
+    )
+    return result
+
+
+def window(con: sqlite3.Connection, days: int, impacts: set[str] | None = None,
+           currency: str | None = None, include_released: bool = False,
+           lookback_days: int | None = None) -> list[sqlite3.Row]:
+    now = datetime.now(timezone.utc)
+    if lookback_days is None:
+        lookback_days = 1 if include_released else 0
+    start = now - timedelta(days=lookback_days)
+    end = now + timedelta(days=days)
+    sql = "select * from events where scheduled_at between ? and ?"
+    args: list[object] = [
+        start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    ]
+    if impacts and "all" not in impacts:
+        sql += " and impact in (" + ",".join("?" for _ in impacts) + ")"
+        args.extend(sorted(impacts))
+    if currency:
+        sql += " and currency = ?"
+        args.append(currency.upper())
+    if not include_released:
+        sql += " and actual is null"
+    sql += " order by scheduled_at"
+    return list(con.execute(sql, args))
+
+
+def playbook_window(con: sqlite3.Connection, days: int, tz: str,
+                    impacts: set[str] | None = None, currency: str | None = None,
+                    include_released: bool = False,
+                    lookback_days: int | None = None) -> list[dict]:
+    return [
+        playbook(con, row, tz)
+        for row in window(con, days, impacts, currency, include_released, lookback_days)
+    ]
+
+
+# The four releases the desk cares about. NFP is the headline payrolls print;
+# unemployment and earnings are part of the same release but do not replace it.
+BIG4: list[tuple[str, tuple[str, ...], str]] = [
+    ("CPI", ("CPI", "CORE_CPI"), "prefix"),
+    ("PPI", ("PPI", "CORE_PPI"), "prefix"),
+    ("NFP", ("NFP",), "exact"),
+    ("FOMC", ("FED_FUNDS", "FOMC_STATEMENT", "FOMC_PRESS", "FOMC_SEP"), "exact"),
+]
+
+
+PREFERRED: dict[str, tuple[str, ...]] = {
+    "CPI": ("USD.CORE_CPI_MOM", "USD.CPI_MOM"),
+    "PPI": ("USD.CORE_PPI_MOM", "USD.PPI_MOM"),
+    "NFP": ("USD.NFP",),
+    "FOMC": ("USD.FED_FUNDS", "USD.FOMC_STATEMENT", "USD.FOMC_PRESS", "USD.FOMC_SEP"),
+}
+
+
+def _matches(slug: str, families: tuple[str, ...], mode: str) -> bool:
+    if mode == "exact":
+        return slug in families
+    return any(slug == family or slug.startswith(family + "_") for family in families)
+
+
+def _month_bounds(year: int, month: int) -> tuple[str, str]:
+    start = datetime(year, month, 1, tzinfo=timezone.utc)
+    end = (datetime(year + 1, 1, 1, tzinfo=timezone.utc) if month == 12
+           else datetime(year, month + 1, 1, tzinfo=timezone.utc))
+    return (
+        start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+
+
+def months_available(con: sqlite3.Connection) -> list[str]:
+    return [
+        row["m"] for row in con.execute(
+            "select distinct substr(scheduled_at, 1, 7) m from events order by m"
+        )
+    ]
+
+
+def month_events(con: sqlite3.Connection, year: int, month: int,
+                 scope: str = "all", impacts: set[str] | None = None,
+                 currency: str | None = None) -> list[sqlite3.Row]:
+    start, end = _month_bounds(year, month)
+    sql = "select * from events where scheduled_at >= ? and scheduled_at < ?"
+    args: list[object] = [start, end]
+    if scope == "past":
+        sql += " and actual is not null"
+    elif scope == "upcoming":
+        sql += " and actual is null"
+    if impacts and "all" not in impacts:
+        sql += " and impact in (" + ",".join("?" for _ in impacts) + ")"
+        args.extend(sorted(impacts))
+    if currency:
+        sql += " and currency = ?"
+        args.append(currency.upper())
+    sql += " order by scheduled_at"
+
+    seen: set[tuple[str, str]] = set()
+    rows: list[sqlite3.Row] = []
+    for row in con.execute(sql, args):
+        ident = (row["event_key"], row["scheduled_at"][:10])
+        if ident in seen:
+            continue
+        seen.add(ident)
+        rows.append(row)
+    return rows
+
+
+def month_playbook(con: sqlite3.Connection, year: int, month: int, tz: str,
+                   scope: str = "all", impacts: set[str] | None = None,
+                   currency: str | None = None) -> list[dict]:
+    return [
+        playbook(con, row, tz)
+        for row in month_events(con, year, month, scope, impacts, currency)
+    ]
+
+
+def big4_month(con: sqlite3.Connection, year: int, month: int, tz: str) -> list[dict]:
+    rows = month_events(con, year, month, "all", None, "USD")
+    picked: dict[str, dict] = {}
+    for family, slugs, mode in BIG4:
+        matches = [
+            row for row in rows
+            if _matches(catalog.slug_of(row["event_key"]), slugs, mode)
+        ]
+        if not matches:
+            continue
+        preferred = PREFERRED.get(family, ())
+
+        def priority(row: sqlite3.Row) -> int:
+            key = row["event_key"]
+            return preferred.index(key) if key in preferred else len(preferred)
+
+        chosen = sorted(matches, key=priority)[0]
+        picked[family] = {"family": family, **playbook(con, chosen, tz)}
+
+    out: list[dict] = []
+    for family, _slugs, _mode in BIG4:
+        card = picked.get(family)
+        out.append(card if card else {
+            "family": family,
+            "missing": True,
+            "state": "none",
+            "month": f"{year}-{month:02d}",
+        })
+    return out
+
+
+def family_history(con: sqlite3.Connection, family: str) -> dict:
+    """How much resolved history exists for one Big 4 family, even without a
+    scheduled event in the current feed."""
+    slugs, mode = next(((s, m) for f, s, m in BIG4 if f == family), ((), "exact"))
+    rows = list(con.execute(
+        "select event_key, actual, forecast, scheduled_at from events"
+        " where actual is not null order by scheduled_at"
+    ))
+    seen: set[tuple[str, str]] = set()
+    hits: list[sqlite3.Row] = []
+    for row in rows:
+        if not _matches(catalog.slug_of(row["event_key"]), slugs, mode):
+            continue
+        ident = (row["event_key"], row["scheduled_at"][:10])
+        if ident in seen:
+            continue
+        seen.add(ident)
+        hits.append(row)
+    if not hits:
+        return {"samples": 0}
+    surprises = [float(r["actual"]) - float(r["forecast"]) for r in hits]
+    last = hits[-1]
+    return {
+        "samples": len(hits),
+        "median_surprise": round(statistics.median(surprises), 4),
+        "last_surprise": round(float(last["actual"]) - float(last["forecast"]), 4),
+        "last_when": last["scheduled_at"],
+    }
+
+
+def big4(con: sqlite3.Connection, days: int, tz: str) -> list[dict]:
+    """The next US occurrence of each Big 4 release, with its projection."""
+    now = datetime.now(timezone.utc)
+    rows = list(con.execute(
+        "select * from events where currency = 'USD' and actual is null"
+        " and scheduled_at between ? and ? order by scheduled_at",
+        (
+            now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            (now + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        ),
+    ))
+
+    picked: dict[str, dict] = {}
+    for family, slugs, mode in BIG4:
+        matches = [
+            row for row in rows
+            if _matches(catalog.slug_of(row["event_key"]), slugs, mode)
+        ]
+        if not matches:
+            continue
+        first = matches[0]["scheduled_at"]
+        same_time = [row for row in matches if row["scheduled_at"] == first]
+        preferred = PREFERRED.get(family, ())
+
+        def priority(row: sqlite3.Row) -> int:
+            key = row["event_key"]
+            return preferred.index(key) if key in preferred else len(preferred)
+
+        chosen = sorted(same_time, key=priority)[0]
+        picked[family] = {"family": family, **playbook(con, chosen, tz)}
+
+    out: list[dict] = []
+    for family, _slugs, _mode in BIG4:
+        card = picked.get(family)
+        out.append(
+            card
+            if card
+            else {
+                "family": family,
+                "missing": True,
+                "state": "none",
+                "history": family_history(con, family),
+            }
+        )
+    return out

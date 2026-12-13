@@ -1,0 +1,6 @@
+event_key,title,currency,category,impact,scheduled_at,actual,forecast,previous,unit,source
+USD.CORE_PPI_MOM,Core PPI m/m,USD,PPI,high,2026-07-15T12:30:00Z,0.2,0.3,0.1,%,seed
+USD.CORE_PPI_MOM,Core PPI m/m,USD,PPI,high,2026-08-13T12:30:00Z,0.2,0.3,0.4,%,seed
+USD.CORE_PPI_MOM,Core PPI m/m,USD,PPI,high,2026-09-10T12:30:00Z,0.2,0.3,0.3,%,seed
+USD.CORE_PPI_MOM,Core PPI m/m,USD,PPI,high,2026-10-15T12:30:00Z,0.7,0.3,0.2,%,seed
+USD.CORE_PPI_MOM,Core PPI m/m,USD,PPI,high,2026-11-13T13:30:00Z,0.3,0.3,0.8,%,seed

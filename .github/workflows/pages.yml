@@ -1,0 +1,55 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # GitHub cron is UTC. Every 3 hours.
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macrodesk-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+
+      - name: Load committed history
+        run: python -m macrodesk import-csv data/history.csv
+
+      - name: Sync weekly calendar
+        # The weekly XML is the low-risk feed; keep going if it is unavailable.
+        run: python -m macrodesk sync || true
+
+      - name: Backfill event pages
+        # Datacenter IPs can meet a Cloudflare challenge; the committed history
+        # above already guarantees the four desks render.
+        run: python -m macrodesk backfill || true
+
+      - name: Build static site
+        run: python -m macrodesk export --out site --tz Africa/Nairobi
+
+      - name: Deploy to Cloudflare Pages
+        # Skips cleanly until the Cloudflare secrets and project exist.
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=macrodesk

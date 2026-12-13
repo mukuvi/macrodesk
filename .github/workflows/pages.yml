@@ -12,16 +12,16 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: macrodesk-pages
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,20 +36,15 @@ jobs:
         run: python -m macrodesk import-csv data/history.csv
 
       - name: Sync weekly calendar
-        # The weekly XML is the low-risk feed; keep going if it is unavailable.
         run: python -m macrodesk sync || true
 
       - name: Backfill event pages
-        # Datacenter IPs can meet a Cloudflare challenge; the committed history
-        # above already guarantees the four desks render.
         run: python -m macrodesk backfill || true
 
       - name: Build static site
-        run: python -m macrodesk export --out site --tz Africa/Nairobi
+        run: python -m macrodesk export --out site
 
       - name: Persist new history
-        # Backfill is often blocked from CI, but the weekly calendar carries
-        # actuals for the current week. Save them so the next run keeps them.
         run: |
           python -m macrodesk export-csv data/history.csv --resolved
           if git diff --quiet -- data/history.csv; then
@@ -62,11 +57,18 @@ jobs:
           git commit -m "history [skip ci]"
           git push
 
-      - name: Deploy to Cloudflare Pages
-        # Skips cleanly until the Cloudflare secrets and project exist.
-        if: env.CLOUDFLARE_API_TOKEN != ''
-        uses: cloudflare/wrangler-action@v3
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy site --project-name=macrodesk
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

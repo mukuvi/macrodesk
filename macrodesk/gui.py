@@ -7,6 +7,7 @@ with the CLI, the JSON API and the mobile web view; this module is presentation.
 from __future__ import annotations
 
 import threading
+import time
 import tkinter as tk
 from datetime import datetime, timedelta, timezone
 from tkinter import messagebox, ttk
@@ -36,7 +37,7 @@ MONTH_NAMES = [
     "July", "August", "September", "October", "November", "December",
 ]
 
-SYNC_EVERY_MINUTES = 30
+SYNC_EVERY_MINUTES = 360
 BACKFILL_EVERY_HOURS = 12
 REFRESH_MS = 60_000
 
@@ -58,8 +59,10 @@ class App(tk.Tk):
         self.cards: list[dict] = []
         self._cards_by_id: dict[int, dict] = {}
         self._big4_cards: dict[str, dict] = {}
-        self._syncing = False
+        self._busy = False
         self._ticks = 0
+        self._flash = ""
+        self._flash_at = 0.0
 
         keys = analysis.months_available(self.con) or ["2026-12"]
         self._month_keys = keys
@@ -68,7 +71,7 @@ class App(tk.Tk):
         default_key = current if current in keys else keys[-1]
 
         self.title("MacroDesk - event playbook")
-        self.geometry("1220x720+60+24")
+        self.geometry("1200x680+70+30")
         self.minsize(1000, 640)
         self.configure(bg=BG)
         self.option_add("*TCombobox*Listbox.background", PANEL)
@@ -84,7 +87,7 @@ class App(tk.Tk):
         self._styles()
         self._build()
         self.bind("<F5>", lambda _e: self.refresh())
-        self.bind("<Control-s>", lambda _e: self.sync())
+        self.bind("<Control-s>", lambda _e: self.update())
         self.bind("<Control-q>", lambda _e: self.destroy())
         self.bind("<Control-Key-1>", self._show_calendar)
         self.bind("<Control-Key-2>", self._show_big4)
@@ -190,11 +193,8 @@ class App(tk.Tk):
 
         actions = ttk.Frame(header)
         actions.pack(side="right")
-        ttk.Button(actions, text="Refresh", command=self.refresh).pack(side="left", padx=3)
-        self.sync_btn = ttk.Button(actions, text="Sync now", command=self.sync)
-        self.sync_btn.pack(side="left", padx=3)
-        self.backfill_btn = ttk.Button(actions, text="Backfill", command=self.backfill)
-        self.backfill_btn.pack(side="left", padx=3)
+        self.update_btn = ttk.Button(actions, text="Update", command=self.update)
+        self.update_btn.pack(side="left", padx=3)
 
         filters = ttk.Frame(self)
         filters.grid(row=1, column=0, sticky="ew", padx=18, pady=(4, 2))
@@ -400,11 +400,13 @@ class App(tk.Tk):
             "select ran_at from sync_log order by id desc limit 1"
         ).fetchone()
         synced = f"last sync {last['ran_at']}" if last else "never synced"
-        self.status.configure(
-            text=f"{len(self.cards)} events · {self.month.get()} · "
-                 f"{dict(SCOPES)[self.scope.get()]} · {self.tz} · {synced}"
-                 f" · auto-refresh 60s"
-        )
+        default = (f"{len(self.cards)} events · {self.month.get()} · "
+                   f"{dict(SCOPES)[self.scope.get()]} · {self.tz} · {synced}"
+                   f" · auto-refresh 60s")
+        if self._flash and (time.monotonic() - self._flash_at) < 60:
+            self.status.configure(text=self._flash)
+        else:
+            self.status.configure(text=default)
 
     def _when(self, card: dict) -> str:
         when = card.get("scheduled_local", card["scheduled_at"])
@@ -413,7 +415,7 @@ class App(tk.Tk):
             when = when[: -(len(zone) + 1)]
         return when
 
-    # ------------------------------------------------------------------ sync
+    # ------------------------------------------------------------------ update
     def _tick(self) -> None:
         self._ticks += 1
         self.refresh()
@@ -422,9 +424,9 @@ class App(tk.Tk):
         self.after(REFRESH_MS, self._tick)
 
     def _startup_sync(self) -> None:
-        if self._syncing:
+        if self._busy:
             return
-        self._syncing = True
+        self._busy = True
         threading.Thread(target=self._auto_worker, daemon=True).start()
 
     def _auto_worker(self) -> None:
@@ -449,75 +451,78 @@ class App(tk.Tk):
                     return (now - last) > timedelta(minutes=minutes)
 
                 if stale("forexfactory", SYNC_EVERY_MINUTES):
-                    feed.sync(con)
+                    try:
+                        feed.sync(con)
+                    except Exception:
+                        pass
                 if stale("ff-history", BACKFILL_EVERY_HOURS * 60):
-                    history.backfill(con)
+                    try:
+                        history.backfill(con)
+                    except Exception:
+                        pass
             finally:
                 con.close()
-            self.after(0, self.refresh)
-        except Exception:  # noqa: BLE001 - background work must not kill the app
+        except Exception:
             pass
         finally:
-            self._syncing = False
+            self.after(0, self._auto_done)
 
-    def sync(self) -> None:
-        self.sync_btn.configure(state="disabled", text="Syncing…")
-        threading.Thread(target=self._sync_worker, daemon=True).start()
-
-    def _sync_worker(self) -> None:
-        try:
-            con = db.connect()
-            try:
-                fetched, inserted, updated = feed.sync(con)
-            finally:
-                con.close()
-            self.after(0, lambda: self._sync_done(fetched, inserted, updated))
-        except Exception as exc:  # noqa: BLE001 - report to the user
-            self.after(0, lambda: self._sync_failed(exc))
-
-    def _sync_done(self, fetched: int, inserted: int, updated: int) -> None:
-        self.sync_btn.configure(state="normal", text="Sync now")
-        self.status.configure(
-            text=f"synced {fetched} events · {inserted} new · {updated} updated"
-        )
+    def _auto_done(self) -> None:
+        self._busy = False
         self.refresh()
 
-    def _sync_failed(self, exc: Exception) -> None:
-        self.sync_btn.configure(state="normal", text="Sync now")
-        messagebox.showerror("MacroDesk", f"Sync failed:\n{exc}")
+    def _set_flash(self, message: str) -> None:
+        self._flash = message
+        self._flash_at = time.monotonic()
+        self.status.configure(text=message)
 
-    def backfill(self) -> None:
-        self.backfill_btn.configure(state="disabled", text="Backfilling…")
-        threading.Thread(target=self._backfill_worker, daemon=True).start()
+    def update(self) -> None:
+        if self._busy:
+            self._set_flash("already updating, wait a moment")
+            return
+        self._busy = True
+        self.update_btn.configure(state="disabled", text="Updating…")
+        threading.Thread(target=self._update_worker, daemon=True).start()
 
-    def _backfill_worker(self) -> None:
+    @staticmethod
+    def _short_error(exc: Exception) -> str:
+        text = str(exc)
+        if "429" in text:
+            return "rate limit"
+        if "403" in text:
+            return "blocked"
+        if "timed out" in text.lower():
+            return "timeout"
+        return text[:60]
+
+    def _update_worker(self) -> None:
+        notes: list[str] = []
+        con = db.connect()
         try:
-            con = db.connect()
+            try:
+                _, inserted, updated = feed.sync(con)
+                notes.append(f"calendar {inserted} new")
+            except Exception as exc:  # noqa: BLE001 - one source must not stop the other
+                notes.append(f"calendar skipped ({self._short_error(exc)})")
             try:
                 summary = history.backfill(con)
-            finally:
-                con.close()
-            self.after(0, lambda: self._backfilled(summary))
-        except Exception as exc:  # noqa: BLE001 - report to the user
-            self.after(0, lambda: self._backfill_failed(exc))
+                new = sum(item["inserted"] for item in summary)
+                blocked = sum(1 for item in summary if item["error"])
+                if summary and blocked == len(summary):
+                    notes.append("history skipped (blocked)")
+                else:
+                    notes.append(f"history {new} new")
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"history skipped ({self._short_error(exc)})")
+        finally:
+            con.close()
+        self.after(0, lambda: self._updated(" · ".join(notes)))
 
-    def _backfilled(self, summary: list[dict]) -> None:
-        self.backfill_btn.configure(state="normal", text="Backfill")
-        new = sum(item["inserted"] for item in summary)
-        errors = [item for item in summary if item["error"]]
-        self.status.configure(text=f"backfilled {new} new history rows")
+    def _updated(self, message: str) -> None:
+        self._busy = False
+        self.update_btn.configure(state="normal", text="Update")
+        self._set_flash(message)
         self.refresh()
-        if errors:
-            messagebox.showwarning(
-                "MacroDesk",
-                "Some pages failed:\n" + "\n".join(
-                    f"{item['key']}: {item['error']}" for item in errors[:3]
-                ),
-            )
-
-    def _backfill_failed(self, exc: Exception) -> None:
-        self.backfill_btn.configure(state="normal", text="Backfill")
-        messagebox.showerror("MacroDesk", f"Backfill failed:\n{exc}")
 
     # ------------------------------------------------------------------ detail
     def _on_select(self, _event: object) -> None:

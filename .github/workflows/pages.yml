@@ -3,13 +3,15 @@ name: deploy
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - data/history.csv
   schedule:
     # GitHub cron is UTC. Every 3 hours.
     - cron: "0 */3 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: macrodesk-pages
@@ -44,6 +46,21 @@ jobs:
 
       - name: Build static site
         run: python -m macrodesk export --out site --tz Africa/Nairobi
+
+      - name: Persist new history
+        # Backfill is often blocked from CI, but the weekly calendar carries
+        # actuals for the current week. Save them so the next run keeps them.
+        run: |
+          python -m macrodesk export-csv data/history.csv --resolved
+          if git diff --quiet -- data/history.csv; then
+            echo "history unchanged"
+            exit 0
+          fi
+          git config user.name "macrodesk bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/history.csv
+          git commit -m "history [skip ci]"
+          git push
 
       - name: Deploy to Cloudflare Pages
         # Skips cleanly until the Cloudflare secrets and project exist.

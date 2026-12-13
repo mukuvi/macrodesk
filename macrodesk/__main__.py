@@ -166,11 +166,15 @@ def _csv_number(value: object, unit: str) -> str:
 def cmd_export_csv(args: argparse.Namespace) -> int:
     con = db.connect()
     try:
-        rows = list(con.execute(
+        sql = (
             "select event_key, title, currency, category, impact, scheduled_at,"
             " actual, forecast, previous, unit, source, source_url"
-            " from events order by scheduled_at"
-        ))
+            " from events"
+        )
+        if args.resolved:
+            sql += " where actual is not null"
+        sql += " order by scheduled_at"
+        rows = list(con.execute(sql))
     finally:
         con.close()
     target = Path(args.path)
@@ -328,8 +332,10 @@ def build_parser() -> argparse.ArgumentParser:
     exporter.add_argument("--tz", default="Africa/Nairobi")
     exporter.set_defaults(func=cmd_export)
 
-    export_csv = sub.add_parser("export-csv", help="dump all events to CSV")
+    export_csv = sub.add_parser("export-csv", help="dump events to CSV")
     export_csv.add_argument("path")
+    export_csv.add_argument("--resolved", action="store_true",
+                            help="only rows that already released")
     export_csv.set_defaults(func=cmd_export_csv)
 
     backfill = sub.add_parser("backfill", help="backfill history from event pages")

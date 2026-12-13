@@ -219,7 +219,7 @@ function esc(v) {
 }
 
 function fmt(value, unit) {
-  if (value === null || value === undefined) return "–";
+  if (value === null || value === undefined) return "n/a";
   const n = Number(value);
   if (unit === "%") return n.toFixed(1) + "%";
   if (unit === "K") return n.toLocaleString() + "K";

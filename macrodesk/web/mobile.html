@@ -36,12 +36,6 @@
     border: 2px outset #ffffff; border-radius: 0; padding: 3px 8px; min-height: 0;
   }
   button:active { border-style: inset; }
-  .fork {
-    font: 12px Arial, Helvetica, sans-serif; color: #000; background: #c0c0c0;
-    border: 2px outset #ffffff; border-radius: 0; padding: 3px 10px;
-    text-decoration: none;
-  }
-  .fork:active { border-style: inset; }
   select { border: 2px inset #ffffff; background: #ffffff; }
   .filters {
     max-width: 1180px; margin: 6px auto 0;
@@ -160,10 +154,7 @@
       <h1>Macro<span>Desk</span></h1>
       <p class="sub">CPI · PPI · NFP · FOMC by month: consensus, actual, call.</p>
     </div>
-    <div style="display:flex; gap:6px; align-items:center;">
-      <a class="fork" href="https://github.com/mukuvi/macrodesk/fork" target="_blank" rel="noreferrer">Fork</a>
-      <button id="refresh" type="button">Refresh</button>
-    </div>
+    <button id="refresh" type="button">Refresh</button>
   </div>
   <div class="filters">
     <label for="year">Year</label>

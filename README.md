@@ -19,3 +19,7 @@ python3 -m macrodesk app
 
 One **Update** button refreshes the calendar and the history. The app also
 refreshes itself every minute, so normally you only need to read it.
+
+## Live page
+
+https://mukuvi.tech/macrodesk

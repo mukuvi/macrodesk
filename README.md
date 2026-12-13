@@ -3,15 +3,13 @@
 A standalone fundamental-analysis lab for high-impact macro releases (CPI,
 Core CPI, PPI, Core PPI, NFP, unemployment, FOMC, GDP, retail sales, PCE).
 
-It is deliberately **not** inside Winger yet: the point is to prove the data
-model, the surprise maths and the playbook output before any of it is ported
-into `apps/api`.
+It is self-contained: one Python package, one SQLite file, a Tkinter desktop
+app and a static web build. Nothing else is required.
 
 ## What it does
 
-1. **Ingests** the ForexFactory weekly calendar (the same feed Winger already
-   uses) into a structured table instead of stuffing everything into a text
-   summary.
+1. **Ingests** the free ForexFactory weekly calendar into a structured table
+   instead of stuffing everything into a text summary.
 2. **Normalises** each event into a stable key (`USD.CORE_PPI_MOM`) with a
    category, impact, unit and currency.
 3. **Computes the surprise** (`actual - forecast`) and a z-score against the
@@ -47,7 +45,7 @@ ships with Python.
 ## Run it
 
 ```bash
-cd /home/mukuvi/Github/Personal/macrodesk
+cd macrodesk
 
 # 1. load the last five Core PPI prints (seed data)
 python3 -m macrodesk import-csv data/seed_core_ppi.csv
@@ -161,7 +159,7 @@ impact         'high'
 scheduled_at   ISO-8601 UTC
 actual/forecast/previous   numeric (parsed) + _raw (as published)
 unit           '%', 'K', 'M', 'B', or ''
-source         'forexfactory' | 'seed'
+source         'forexfactory' | 'ff-history' | 'ff-upcoming' | 'seed'
 released_at    set once an actual exists
 ```
 
@@ -242,20 +240,22 @@ statistical lean, not investment advice.
    longer history and revision safety.
 5. **Consensus upgrades**: ForexFactory has forecast/previous; a second
    provider (Trading Economics / Finnhub) if you want more robust consensus.
-6. **Port to Winger**: `apps/api/internal/macro` + migration, calling this
-   service or reimplementing the maths in Go.
+6. **Package the engine**: a small library API so the maths can be reused
+   without copying the CLI.
 
-## Integration path into Winger
-
-The prototype is intentionally shaped like the eventual Go package:
+## Project layout
 
 ```
-macrodesk/feed.py      -> apps/api/internal/macro/ingest.go
-macrodesk/catalog.py   -> apps/api/internal/macro/catalog.go
-macrodesk/analysis.py  -> apps/api/internal/macro/surprise.go
-macrodesk/server.py    -> apps/api/internal/api/macro.go
-macrodesk/gui.py       -> apps/web/src/components/Fundamentals.tsx
+macrodesk/
+  analysis.py   surprise maths, projections, calls, month views
+  catalog.py    stable event keys and categories
+  feed.py       weekly calendar ingestion
+  history.py    event page history and next release
+  parse.py      figures, times and display formatting
+  db.py         SQLite schema and connection
+  gui.py        Tkinter desktop app
+  server.py     responsive page and JSON API
+  web/          the mobile page
+tests/          unit tests
+data/           seed history and the committed history CSV
 ```
-
-Nothing here writes to Winger's database. Exporting the SQLite rows to CSV is
-enough to replay them into Postgres when the maths is trusted.

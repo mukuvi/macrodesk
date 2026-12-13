@@ -66,9 +66,16 @@ class App(tk.Tk):
 
         keys = analysis.months_available(self.con) or ["2026-12"]
         self._month_keys = keys
-        self._labels = {month_label(key): key for key in keys}
+        self._years = sorted({key[:4] for key in keys})
+        self._month_map: dict[str, dict[str, str]] = {}
+        for key in keys:
+            year, month = key.split("-")
+            self._month_map.setdefault(year, {})[
+                MONTH_NAMES[int(month) - 1]
+            ] = key
         current = datetime.now(timezone.utc).strftime("%Y-%m")
         default_key = current if current in keys else keys[-1]
+        default_year, default_month = default_key.split("-")
 
         self.title("MacroDesk - event playbook")
         self.geometry("1200x680+70+30")
@@ -80,7 +87,8 @@ class App(tk.Tk):
         self.option_add("*TCombobox*Listbox.selectBackground", "#1b2a3d")
         self.option_add("*TCombobox*Listbox.selectForeground", TEXT)
 
-        self.month = tk.StringVar(value=month_label(default_key))
+        self.year = tk.StringVar(value=default_year)
+        self.month = tk.StringVar(value=MONTH_NAMES[int(default_month) - 1])
         self.scope = tk.StringVar(value="all")
         self.impact = tk.StringVar(value="High")
         self.ccy = tk.StringVar(value="All")
@@ -214,10 +222,19 @@ class App(tk.Tk):
 
         filters = ttk.Frame(self)
         filters.grid(row=1, column=0, sticky="ew", padx=18, pady=(4, 2))
+        ttk.Label(filters, text="Year", style="Sub.TLabel").pack(side="left", padx=(0, 4))
+        self.year_box = ttk.Combobox(
+            filters, textvariable=self.year, values=self._years,
+            width=6, state="readonly",
+        )
+        self.year_box.pack(side="left", padx=(0, 10))
+        self.year_box.bind("<<ComboboxSelected>>", lambda _e: self._on_year_change())
+
         ttk.Label(filters, text="Month", style="Sub.TLabel").pack(side="left", padx=(0, 6))
         self.month_box = ttk.Combobox(
-            filters, textvariable=self.month, values=list(self._labels),
-            width=15, state="readonly",
+            filters, textvariable=self.month,
+            values=list(self._month_map.get(self.year.get(), {})),
+            width=12, state="readonly",
         )
         self.month_box.pack(side="left", padx=(0, 14))
         self.month_box.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
@@ -342,11 +359,19 @@ class App(tk.Tk):
 
     # ------------------------------------------------------------------ data
     def _selected_month(self) -> tuple[int, int]:
-        key = self._labels.get(self.month.get())
+        key = self._month_map.get(self.year.get(), {}).get(self.month.get())
         if not key:
             key = self._month_keys[-1]
         year, month = key.split("-")
         return int(year), int(month)
+
+    def _on_year_change(self) -> None:
+        year = self.year.get()
+        months = self._month_map.get(year, {})
+        self.month_box.configure(values=list(months))
+        if months:
+            self.month.set(list(months)[-1])
+        self.refresh()
 
     def refresh(self) -> None:
         year, month = self._selected_month()
@@ -417,7 +442,8 @@ class App(tk.Tk):
         ).fetchone()
         synced = f"last sync {last['ran_at']}" if last else "never synced"
         default = (f"{len(self.cards)} events · {self.month.get()} · "
-                   f"{dict(SCOPES)[self.scope.get()]} · {self.tz} · {synced}"
+                   f"{self.month.get()} {self.year.get()} · "
+                 f"{dict(SCOPES)[self.scope.get()]} · {self.tz} · {synced}"
                    f" · auto-refresh 60s")
         if self._flash and (time.monotonic() - self._flash_at) < 60:
             self.status.configure(text=self._flash)

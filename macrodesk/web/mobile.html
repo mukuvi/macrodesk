@@ -36,6 +36,12 @@
     border: 2px outset #ffffff; border-radius: 0; padding: 3px 8px; min-height: 0;
   }
   button:active { border-style: inset; }
+  .fork {
+    font: 12px Arial, Helvetica, sans-serif; color: #000; background: #c0c0c0;
+    border: 2px outset #ffffff; border-radius: 0; padding: 3px 10px;
+    text-decoration: none;
+  }
+  .fork:active { border-style: inset; }
   select { border: 2px inset #ffffff; background: #ffffff; }
   .filters {
     max-width: 1180px; margin: 6px auto 0;
@@ -141,7 +147,8 @@
     td:nth-child(3) { white-space: normal; min-width: 110px; }
     h1 { font-size: 22px; }
     .sub { display: none; }
-    #month { max-width: 150px; }
+    #year { max-width: 92px; }
+  #month { max-width: 150px; }
     .tabs button { padding: 4px 8px; font-size: 11px; }
   }
 </style>
@@ -153,9 +160,14 @@
       <h1>Macro<span>Desk</span></h1>
       <p class="sub">CPI · PPI · NFP · FOMC by month: consensus, actual, call.</p>
     </div>
-    <button id="refresh" type="button">Refresh</button>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <a class="fork" href="https://github.com/mukuvi/macrodesk/fork" target="_blank" rel="noreferrer">Fork</a>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
   </div>
   <div class="filters">
+    <label for="year">Year</label>
+    <select id="year" aria-label="Year"></select>
     <label for="month">Month</label>
     <select id="month" aria-label="Month"></select>
     <div class="seg" id="scope" role="group" aria-label="Scope">
@@ -238,7 +250,7 @@
 
 <script>
 const state = {
-  month: null, scope: "all", impact: "high", ccy: "All",
+  month: null, year: null, months: [], scope: "all", impact: "high", ccy: "All",
   tab: "calendar", calIndex: 0, big4: "PPI",
 };
 let STATIC = null;
@@ -471,19 +483,67 @@ function bindRows() {
   });
 }
 
-function setupMonths(months) {
-  const now = new Date();
-  const key = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
-  state.month = months.some((m) => m.key === key)
-    ? key
-    : (months[months.length - 1] || {}).key;
+function fillMonths(year, preferred) {
+  const list = state.months.filter((m) => m.key.startsWith(year + "-"));
   const select = $("month");
-  select.innerHTML = months
-    .map((m) => `<option value="${m.key}">${esc(m.label)}</option>`)
+  select.innerHTML = list
+    .map((m) => `<option value="${m.key}">${esc(m.label.split(" ")[0])}</option>`)
     .join("");
-  select.value = state.month;
-  select.addEventListener("change", () => {
-    state.month = select.value;
+  const chosen = list.find((m) => m.key === preferred)
+    || list[list.length - 1] || list[0];
+  state.month = chosen ? chosen.key : null;
+  select.value = state.month || "";
+}
+
+function rebuildMonths(months) {
+  state.months = months;
+  const years = [...new Set(months.map((m) => m.key.slice(0, 4)))].sort();
+  const yearSelect = $("year");
+  yearSelect.innerHTML = years
+    .map((y) => `<option value="${y}">${y}</option>`)
+    .join("");
+  if (!years.includes(state.year)) state.year = years[years.length - 1] || "";
+  yearSelect.value = state.year;
+
+  const list = months.filter((m) => m.key.startsWith(state.year + "-"));
+  const monthSelect = $("month");
+  monthSelect.innerHTML = list
+    .map((m) => `<option value="${m.key}">${esc(m.label.split(" ")[0])}</option>`)
+    .join("");
+  const chosen = list.find((m) => m.key === state.month)
+    || list[list.length - 1] || list[0];
+  state.month = chosen ? chosen.key : null;
+  monthSelect.value = state.month || "";
+}
+
+function setupMonths(months) {
+  state.months = months;
+  const years = [...new Set(months.map((m) => m.key.slice(0, 4)))].sort();
+  const yearSelect = $("year");
+  yearSelect.innerHTML = years
+    .map((y) => `<option value="${y}">${y}</option>`)
+    .join("");
+
+  const now = new Date();
+  const currentKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  let year = years[years.length - 1] || "";
+  let month = null;
+  if (months.some((m) => m.key === currentKey)) {
+    year = String(now.getUTCFullYear());
+    month = currentKey;
+  }
+  state.year = year;
+  yearSelect.value = year;
+  fillMonths(year, month);
+
+  yearSelect.addEventListener("change", () => {
+    state.year = yearSelect.value;
+    state.calIndex = 0;
+    fillMonths(state.year, null);
+    load();
+  });
+  $("month").addEventListener("change", () => {
+    state.month = $("month").value;
     state.calIndex = 0;
     load();
   });
@@ -509,7 +569,7 @@ function setupControls() {
     state.calIndex = 0;
     load();
   });
-  $("refresh").addEventListener("click", load);
+  $("refresh").addEventListener("click", refresh);
   $("tab-calendar").addEventListener("click", () => setTab("calendar"));
   $("tab-big4").addEventListener("click", () => setTab("big4"));
 }
@@ -521,6 +581,31 @@ function setTab(tab) {
   $("calendar-view").classList.toggle("hidden", tab !== "calendar");
   $("big4-view").classList.toggle("hidden", tab !== "big4");
   render();
+}
+
+async function refresh() {
+  const button = $("refresh");
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+  try {
+    if (STATIC) {
+      const res = await fetch(staticUrl(), { cache: "no-store" });
+      if (!res.ok) throw new Error("refresh failed");
+      STATIC = await res.json();
+      if (STATIC.months) rebuildMonths(STATIC.months);
+    } else {
+      const res = await fetch("/api/months");
+      if (res.ok) rebuildMonths((await res.json()).months || []);
+    }
+    await load();
+  } catch (err) {
+    $("calendar-detail").innerHTML =
+      `<p class="muted">Could not refresh: ${esc(err.message)}</p>`;
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
 }
 
 async function boot() {

@@ -132,14 +132,26 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
     confidence = "low" if samples < 6 else "medium" if samples < 12 else "moderate"
     edge = counts["soft"] / samples - counts["hot"] / samples
 
+    if edge >= 0.2:
+        soft_side = True
+    elif edge <= -0.2:
+        soft_side = False
+    elif median < 0:
+        soft_side = True
+    elif median > 0:
+        soft_side = False
+    else:
+        soft_side = None
+
     if row["currency"] == "USD" and row["category"] in catalog.RISK_CATEGORIES:
         instrument = "GOLD"
-        call = ("BUY GOLD" if edge >= 0.2 else
-                "SELL GOLD" if edge <= -0.2 else "NO TRADE")
+        call = ("NO TRADE" if soft_side is None else
+                "BUY GOLD" if soft_side else "SELL GOLD")
     else:
         instrument = row["currency"]
-        call = (f"BUY {row['currency']}" if edge >= 0.2 else
-                f"SELL {row['currency']}" if edge <= -0.2 else "NO TRADE")
+        call = ("NO TRADE" if soft_side is None else
+                f"SELL {row['currency']}" if soft_side else
+                f"BUY {row['currency']}")
 
     call_note = "Statistical lean, not investment advice."
     if call == "BUY GOLD":

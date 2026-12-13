@@ -50,7 +50,7 @@ DOVISH_WHEN_HIGHER = {"UNEMPLOYMENT", "JOBLESS_CLAIMS"}
 
 # Categories whose USD surprise usually moves gold, indices and crypto
 # inversely to the dollar.
-RISK_CATEGORIES = {"CPI", "PPI", "PCE", "RATES"}
+RISK_CATEGORIES = {"CPI", "PPI", "PCE", "RATES", "EMPLOYMENT", "GROWTH", "CONSUMER"}
 
 
 def _normalise(title: str) -> str:

@@ -46,7 +46,7 @@ jobs:
 
       - name: Persist new history
         run: |
-          python -m macrodesk export-csv data/history.csv --resolved
+          python -m macrodesk export-csv data/history.csv
           if git diff --quiet -- data/history.csv; then
             echo "history unchanged"
             exit 0

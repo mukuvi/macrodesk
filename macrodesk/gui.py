@@ -294,10 +294,10 @@ class App(tk.Tk):
         self.big4_note = ttk.Label(
             parent,
             text=("Each month shows all four desks. Released prints show the "
-                  "actual. Upcoming prints show the forecast, the expected number "
-                  "and the call. If the dollar keeps missing forecasts, gold is a "
-                  "buy; if it keeps beating them, gold is a sell; if it is a coin "
-                  "flip, no trade. Not investment advice."),
+                  "actual. Upcoming prints show the expected number when a "
+                  "forecast exists, and the call from past releases. If the dollar "
+                  "keeps missing forecasts, gold is a buy; if it keeps beating "
+                  "them, gold is a sell; if it is a coin flip, no trade."),
             style="Sub.TLabel",
             wraplength=1080,
             justify="left",
@@ -616,7 +616,7 @@ class App(tk.Tk):
         ttk.Label(self.detail, text="projection", style="Muted.TLabel").pack(
             anchor="w", pady=(12, 2), **pad
         )
-        call = proj.get("call", "WAIT")
+        call = proj.get("call", "NO TRADE")
         if call.startswith("BUY"):
             call_colour = GREEN
         elif call.startswith("SELL"):
@@ -629,9 +629,11 @@ class App(tk.Tk):
         ).pack(anchor="w", **pad)
 
         if proj.get("ready"):
+            printed = ("expected print " + _fmt(proj["projected"], card["unit"])
+                       if proj.get("projected") is not None else "no forecast yet")
             tk.Label(
                 self.detail,
-                text=f"expected print {_fmt(proj['projected'], card['unit'])}",
+                text=printed,
                 bg=PANEL, fg=TEXT, font=("DejaVu Sans", 10, "bold"),
                 anchor="w", justify="left",
             ).pack(anchor="w", **pad)
@@ -696,7 +698,7 @@ class App(tk.Tk):
                 tag = "flat"
             else:
                 value = _fmt(proj.get("projected"), card["unit"]) if proj.get("ready") else "-"
-                call = proj.get("call", "WAIT")
+                call = proj.get("call", "NO TRADE")
                 tag = "buy" if call.startswith("BUY") else (
                     "sell" if call.startswith("SELL") else "flat"
                 )
@@ -760,9 +762,11 @@ class App(tk.Tk):
         ).pack(anchor="w", **pad)
 
         if card["state"] != "released" and proj.get("ready"):
+            printed = ("expected print " + _fmt(proj["projected"], card["unit"])
+                       if proj.get("projected") is not None else "no forecast yet")
             tk.Label(
                 self.big4_detail,
-                text=f"expected print {_fmt(proj['projected'], card['unit'])}",
+                text=printed,
                 bg=PANEL, fg=TEXT, font=("DejaVu Sans", 10, "bold"),
                 anchor="w", justify="left", wraplength=340,
             ).pack(anchor="w", pady=(4, 0), **pad)
@@ -803,29 +807,36 @@ class App(tk.Tk):
             ).pack(anchor="w", **pad)
             return
 
-        for item in history_rows:
-            when = analysis._to_local(item["when"], self.tz)
-            zone = self.tz.split("/")[-1]
-            if when.endswith(" " + zone):
-                when = when[: -(len(zone) + 1)]
-            actual = _fmt(item["actual"], card["unit"])
-            forecast = _fmt(item["forecast"], card["unit"])
-            surprise = float(item["surprise"])
-            colour = CLASS_COLOUR.get(item.get("classification", ""), GRAY)
-            row = tk.Frame(self.big4_detail, bg=SOFT_PANEL)
-            row.pack(fill="x", pady=1, **pad)
+        table = tk.Frame(self.big4_detail, bg=PANEL)
+        table.pack(fill="x", **pad)
+        table.grid_columnconfigure(0, weight=1)
+        headers = ("Date", "Actual", "Forecast", "Previous")
+        for col, title in enumerate(headers):
             tk.Label(
-                row, text=when, bg=SOFT_PANEL, fg=MUTED,
-                font=("DejaVu Sans", 8), anchor="w", width=17,
-            ).pack(side="left")
-            tk.Label(
-                row, text=f"{actual} vs {forecast}", bg=SOFT_PANEL, fg=TEXT,
-                font=("DejaVu Sans Mono", 8), anchor="w",
-            ).pack(side="left")
-            tk.Label(
-                row, text=f"{surprise:+.2f}", bg=SOFT_PANEL, fg=colour,
-                font=("DejaVu Sans Mono", 8, "bold"), anchor="e",
-            ).pack(side="right")
+                table, text=title, bg=PANEL, fg=MUTED,
+                font=("DejaVu Sans", 8, "bold"), width=15 if col == 0 else 8,
+                anchor="w" if col == 0 else "e",
+            ).grid(row=0, column=col, sticky="ew", pady=(0, 2))
+
+        for index, item in enumerate(history_rows, start=1):
+            when = item["when"][:10]
+            try:
+                when = datetime.strptime(when, "%Y-%m-%d").strftime("%b %d, %Y")
+            except ValueError:
+                pass
+            values = (
+                when,
+                _fmt(item["actual"], card["unit"]),
+                _fmt(item["forecast"], card["unit"]),
+                _fmt(item.get("previous"), card["unit"]),
+            )
+            for col, value in enumerate(values):
+                tk.Label(
+                    table, text=value, bg=SOFT_PANEL, fg=MUTED if col == 0 else TEXT,
+                    font=("DejaVu Sans Mono" if col else "DejaVu Sans", 8),
+                    width=15 if col == 0 else 8,
+                    anchor="w" if col == 0 else "e",
+                ).grid(row=index, column=col, sticky="ew", pady=1)
 
 
 def run(tz: str = "Africa/Nairobi") -> None:

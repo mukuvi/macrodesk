@@ -81,7 +81,7 @@ class PlaybookTests(unittest.TestCase):
     def test_no_forecast(self):
         add(self.con, when="2026-12-15T13:30:00Z", actual=None, forecast=None)
         card = analysis.playbook(self.con, latest(self.con))
-        self.assertEqual(card["lines"], ["No consensus published for this event yet."])
+        self.assertEqual(card["lines"], ["No forecast yet; the call comes from past releases."])
 
 
 class DirectionTests(unittest.TestCase):
@@ -155,7 +155,7 @@ class ProjectionTests(unittest.TestCase):
             proj = card["projection"]
             self.assertFalse(proj["ready"])
             self.assertEqual(proj["samples"], 1)
-            self.assertIn("Collecting", proj["note"])
+            self.assertIn("Not enough history", proj["note"])
         finally:
             con.close()
 
@@ -269,6 +269,17 @@ class WindowTests(unittest.TestCase):
             con.close()
 
 
+class NoHistoryTests(unittest.TestCase):
+    def test_no_history_is_no_trade(self):
+        con = db.connect(":memory:")
+        try:
+            add(con, when="2026-12-15T13:30:00Z", actual=None, forecast=None)
+            card = analysis.playbook(con, latest(con))
+            self.assertEqual(card["projection"]["call"], "NO TRADE")
+        finally:
+            con.close()
+
+
 class MonthTests(unittest.TestCase):
     def test_big4_month_fills_all_and_marks_missing(self):
         con = db.connect(":memory:")
@@ -321,10 +332,11 @@ class CallTests(unittest.TestCase):
         self.assertGreater(proj["call_edge"], 0.2)
         self.assertIn("weaker than forecast", proj["call_reason"])
 
-    def test_call_waits_without_consensus(self):
+    def test_call_uses_history_without_consensus(self):
         add(self.con, when="2026-12-15T13:30:00Z", actual=None, forecast=None)
         card = analysis.playbook(self.con, latest(self.con))
-        self.assertEqual(card["projection"]["call"], "WAIT")
+        self.assertEqual(card["projection"]["call"], "BUY GOLD")
+        self.assertIsNone(card["projection"]["projected"])
 
     def test_call_is_no_trade_when_balanced(self):
         con = db.connect(":memory:")

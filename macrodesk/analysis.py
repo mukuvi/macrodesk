@@ -95,40 +95,34 @@ def _stance(currency: str, direction: str, category: str) -> str:
 
 
 def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) -> dict:
-    """A statistical projection, not a forecast of the print.
+    """A call from the event's own history.
 
-    It shifts the consensus by the median past surprise and turns the resolved
-    surprises into empirical probabilities. With fewer than `min_samples`
-    resolved prints it says so instead of inventing confidence.
+    It counts how often the dollar surprised soft or hot against forecast and
+    turns that into a side. A published forecast is only needed for the expected
+    print, not for the call.
     """
     unit = row["unit"] or ""
     forecast = row["forecast"]
-    if forecast is None:
-        return {
-            "samples": 0,
-            "ready": False,
-            "note": "No consensus published.",
-            "call": "WAIT",
-            "call_note": "No consensus yet; there is nothing to anchor a call.",
-        }
-
     rows = resolved_rows(con, row["event_key"], exclude_id=row["id"])
     surprises = [float(r["actual"]) - float(r["forecast"]) for r in rows]
     samples = len(surprises)
+
     if samples < min_samples:
         return {
             "samples": samples,
             "ready": False,
-            "note": f"Collecting history ({samples}/{min_samples} resolved surprises).",
-            "call": "WAIT",
-            "call_note": "Not enough resolved surprises to call a direction.",
+            "projected": None,
+            "has_forecast": forecast is not None,
+            "note": f"Not enough history ({samples}/{min_samples}).",
+            "call": "NO TRADE",
+            "call_note": "Not enough past releases to call a side.",
+            "call_reason": "There are not enough past releases to measure a habit yet.",
         }
 
     threshold = meaningful(unit, forecast)
     median = statistics.median(surprises)
     mean = statistics.mean(surprises)
     sigma = statistics.pstdev(surprises) if samples > 1 else 0.0
-    projected = parse.round_for_unit(float(forecast) + median, unit)
     counts = {"soft": 0, "in-line": 0, "hot": 0}
     for surprise in surprises:
         counts[_classify(surprise, threshold)] += 1
@@ -136,51 +130,52 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
     slug = catalog.slug_of(row["event_key"])
     lean = _direction(slug, median, threshold)
     confidence = "low" if samples < 6 else "medium" if samples < 12 else "moderate"
-
     edge = counts["soft"] / samples - counts["hot"] / samples
+
     if row["currency"] == "USD" and row["category"] in catalog.RISK_CATEGORIES:
         instrument = "GOLD"
-        if edge >= 0.2:
-            call = "BUY GOLD"
-        elif edge <= -0.2:
-            call = "SELL GOLD"
-        else:
-            call = "NO TRADE"
+        call = ("BUY GOLD" if edge >= 0.2 else
+                "SELL GOLD" if edge <= -0.2 else "NO TRADE")
     else:
         instrument = row["currency"]
-        if edge >= 0.2:
-            call = f"BUY {row['currency']}"
-        elif edge <= -0.2:
-            call = f"SELL {row['currency']}"
-        else:
-            call = "NO TRADE"
+        call = (f"BUY {row['currency']}" if edge >= 0.2 else
+                f"SELL {row['currency']}" if edge <= -0.2 else "NO TRADE")
 
     call_note = "Statistical lean, not investment advice."
     if call == "BUY GOLD":
-        call_reason = ("The dollar has been coming in weaker than forecast, and a "
-                       "weaker dollar usually lifts gold. That is why this is a buy.")
+        reason = ("The dollar has been coming in weaker than forecast, and a "
+                  "weaker dollar usually lifts gold. That is why this is a buy.")
     elif call == "SELL GOLD":
-        call_reason = ("The dollar has been coming in stronger than forecast, and a "
-                       "stronger dollar usually pushes gold down. That is why this "
-                       "is a sell.")
+        reason = ("The dollar has been coming in stronger than forecast, and a "
+                  "stronger dollar usually pushes gold down. That is why this "
+                  "is a sell.")
     elif call.startswith("BUY"):
-        call_reason = (f"{row['currency']} keeps beating forecasts, so the call is "
-                       f"buy {row['currency']}.")
+        reason = (f"{row['currency']} keeps beating forecasts, so the call is "
+                  f"buy {row['currency']}.")
     elif call.startswith("SELL"):
-        call_reason = (f"{row['currency']} keeps missing forecasts, so the call is "
-                       f"sell {row['currency']}.")
+        reason = (f"{row['currency']} keeps missing forecasts, so the call is "
+                  f"sell {row['currency']}.")
     else:
-        call_reason = ("The dollar has surprised both ways about equally, so there "
-                       "is no clear side. Stay out.")
+        reason = ("The dollar has surprised both ways about equally, so there "
+                  "is no clear side. Stay out.")
+    if forecast is None:
+        reason = "No forecast is out yet. " + reason
+
+    projected = (
+        parse.round_for_unit(float(forecast) + median, unit)
+        if forecast is not None else None
+    )
+
     if row["actual"] is not None:
         call = "RELEASED"
         call_note = "Already released."
-        call_reason = "Already released. The actual result is shown above."
+        reason = "Already released. The actual result is shown above."
 
     return {
         "samples": samples,
         "ready": True,
         "projected": projected,
+        "has_forecast": forecast is not None,
         "median_surprise": round(median, 4),
         "mean_surprise": round(mean, 4),
         "sigma": round(sigma, 4),
@@ -194,8 +189,8 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
         "call_edge": round(edge, 3),
         "instrument": instrument,
         "call_note": call_note,
-        "call_reason": call_reason,
-        "note": f"Projection from {samples} past surprises; consensus is still the market's expectation.",
+        "call_reason": reason,
+        "note": f"Based on {samples} past releases.",
     }
 
 
@@ -231,6 +226,7 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
             "when": r["scheduled_at"],
             "actual": r["actual"],
             "forecast": r["forecast"],
+            "previous": r["previous"],
             "surprise": round(float(r["actual"]) - float(r["forecast"]), 4),
             "classification": _classify(float(r["actual"]) - float(r["forecast"]), threshold),
         }
@@ -261,7 +257,7 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
     }
 
     if forecast is None:
-        result["lines"] = ["No consensus published for this event yet."]
+        result["lines"] = ["No forecast yet; the call comes from past releases."]
         return result
 
     if actual is not None:

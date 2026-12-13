@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <title>MacroDesk</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0f14'/%3E%3Crect x='18' y='8' width='4' height='48' fill='%234ade80'/%3E%3Crect x='11' y='18' width='18' height='26' fill='%234ade80'/%3E%3Crect x='42' y='14' width='4' height='44' fill='%23f87171'/%3E%3Crect x='35' y='26' width='18' height='24' fill='%23f87171'/%3E%3C/svg%3E">
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
@@ -109,12 +110,17 @@
   .muted { color: #444; }
   .tiny { font-size: 11px; color: #444; }
   .hist { margin-top: 10px; border-top: 2px solid #808080; padding-top: 6px; }
-  .hist-row {
-    display: flex; justify-content: space-between; gap: 8px;
-    font: 12px Arial; padding: 3px 0; border-bottom: 1px dotted #999999;
-    font-variant-numeric: tabular-nums;
+  .hist-table { width: 100%; border-collapse: collapse; margin-top: 6px; background: #ffffff; }
+  .hist-table th {
+    position: static; background: #c0c0c0; border: 1px solid #808080;
+    font: bold 10px Arial; padding: 2px 4px; text-align: right;
   }
-  .hist-row:last-child { border-bottom: 0; }
+  .hist-table th:first-child { text-align: left; }
+  .hist-table td {
+    border: 1px solid #d0d0d0; font: 11px Arial; padding: 2px 4px;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
+  .hist-table td:first-child { text-align: left; }
   .pos { color: #cc0000; }
   .neg { color: #006600; }
   footer {
@@ -263,12 +269,12 @@ function shortWhen(text) {
 function shortDate(iso) {
   const d = new Date(iso);
   if (isNaN(d)) return iso.slice(0, 10);
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function callOf(card) {
   if (card.state === "released") return "DONE";
-  return (card.projection || {}).call || "WAIT";
+  return (card.projection || {}).call || "NO TRADE";
 }
 
 function callClass(call) {
@@ -406,7 +412,10 @@ function detail(card, isDesk) {
   if (card.state === "released") {
     body += `<p class="muted">${esc(f(card.actual))} vs ${esc(f(card.forecast))} consensus.</p>`;
   } else if (proj.ready) {
-    body += `<p><strong>Expected ${esc(f(proj.projected))}</strong></p>
+    const printed = proj.projected === null || proj.projected === undefined
+      ? "No forecast yet"
+      : `Expected ${f(proj.projected)}`;
+    body += `<p><strong>${esc(printed)}</strong></p>
       <p class="muted">${esc(proj.call_reason || "")}</p>
       <p class="tiny">Based on ${esc(proj.samples)} past releases.</p>`;
   } else {
@@ -415,11 +424,15 @@ function detail(card, isDesk) {
 
   const history = (card.history || []).slice().reverse();
   const hist = history.length
-    ? history.map((h) => `<div class="hist-row">
-        <span>${esc(shortDate(h.when))}</span>
-        <span>${esc(fmt(h.actual, unit))} vs ${esc(fmt(h.forecast, unit))}</span>
-        <b class="${h.surprise > 0 ? "pos" : h.surprise < 0 ? "neg" : ""}">${signed(h.surprise)}</b>
-      </div>`).join("")
+    ? `<table class="hist-table">
+        <thead><tr><th>Date</th><th>Actual</th><th>Forecast</th><th>Previous</th></tr></thead>
+        <tbody>${history.map((h) => `<tr>
+          <td>${esc(shortDate(h.when))}</td>
+          <td class="num">${esc(fmt(h.actual, unit))}</td>
+          <td class="num">${esc(fmt(h.forecast, unit))}</td>
+          <td class="num">${esc(fmt(h.previous, unit))}</td>
+        </tr>`).join("")}</tbody>
+      </table>`
     : `<p class="tiny">No earlier releases stored.</p>`;
 
   const heading = card.missing

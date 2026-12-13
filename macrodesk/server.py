@@ -263,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(str(exc), 500)
 
 
-def serve(host: str = "0.0.0.0", port: int = 8099) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8099) -> None:
     httpd = ThreadingHTTPServer((host, port), Handler)
     print(f"MacroDesk listening on http://{host}:{port}")
     if host in ("0.0.0.0", "", "::"):

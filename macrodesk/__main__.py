@@ -236,10 +236,21 @@ def cmd_export(args: argparse.Namespace) -> int:
         Path(__file__).resolve().parent / "web" / "mobile.html",
         out / "index.html",
     )
-    (out / "_headers").write_text(
-        "/data.json\n  Cache-Control: no-store\n\n/*\n  X-Content-Type-Options: nosniff\n",
-        encoding="utf-8",
+    headers = (
+        "/data.json\n"
+        "  Cache-Control: no-store\n"
+        "\n"
+        "/*\n"
+        "  X-Content-Type-Options: nosniff\n"
+        "  Referrer-Policy: strict-origin-when-cross-origin\n"
+        "  X-Frame-Options: DENY\n"
+        "  Permissions-Policy: geolocation=(), microphone=(), camera=()\n"
+        "  Content-Security-Policy: default-src 'self'; style-src 'self' "
+        "'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' "
+        "data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+        "form-action 'none'\n"
     )
+    (out / "_headers").write_text(headers, encoding="utf-8")
     (out / "robots.txt").write_text("User-agent: *\nAllow: /\n", encoding="utf-8")
     print(f"exported {len(keys)} months to {out}")
     return 0
@@ -323,7 +334,7 @@ def build_parser() -> argparse.ArgumentParser:
     play.set_defaults(func=cmd_playbook)
 
     srv = sub.add_parser("serve", help="run the JSON API (no UI)")
-    srv.add_argument("--host", default="0.0.0.0")
+    srv.add_argument("--host", default="127.0.0.1")
     srv.add_argument("--port", type=int, default=8099)
     srv.set_defaults(func=cmd_serve)
 

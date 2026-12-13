@@ -8,3 +8,8 @@ __pycache__/
 .wrangler/
 
 site/
+.env
+.env.*
+*.pem
+*.key
+*.crt

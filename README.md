@@ -26,7 +26,7 @@ Desktop:
 python3 -m macrodesk app
 ```
 
-Phone on the same Wi-Fi:
+Phone on the same WiFi:
 
 ```bash
 python3 -m macrodesk serve

@@ -257,6 +257,7 @@ def cmd_export(args: argparse.Namespace) -> int:
              "label": datetime.strptime(key, "%Y-%m").strftime("%B %Y")}
             for key in keys
         ]
+        health = analysis.data_health(con)
         desk: dict[str, list] = {}
         events: dict[str, list] = {}
         for key in keys:
@@ -271,6 +272,7 @@ def cmd_export(args: argparse.Namespace) -> int:
     payload = {
         "generated_at": db.now_iso(),
         "timezone": args.tz,
+        "health": health,
         "months": months,
         "desk": desk,
         "events": events,
@@ -303,6 +305,23 @@ def cmd_export(args: argparse.Namespace) -> int:
     (out / "robots.txt").write_text("User-agent: *\nAllow: /\n", encoding="utf-8")
     print(f"exported {len(keys)} months to {out}")
     return 0
+
+
+def cmd_health(args: argparse.Namespace) -> int:
+    con = db.connect()
+    try:
+        health = analysis.data_health(con, args.stale)
+    finally:
+        con.close()
+    if args.json:
+        _json(health)
+    else:
+        print(f"{health['status']}: {health['detail']}")
+        print(f"  last sync: {health['last_sync'] or 'never'}")
+        print(f"  last print: {health['last_actual'] or 'never'} ({health['last_actual_event'] or '-'})")
+        if health["sync_error"]:
+            print(f"  error: {health['sync_error']}")
+    return 0 if health["ok"] else 1
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
@@ -390,6 +409,12 @@ def build_parser() -> argparse.ArgumentParser:
     news.add_argument("--limit", type=int, default=10)
     news.add_argument("--json", action="store_true")
     news.set_defaults(func=cmd_news)
+
+    health = sub.add_parser("health", help="check sync/data freshness")
+    health.add_argument("--stale", type=int, default=45,
+                        help="minutes after which a missing sync is stale")
+    health.add_argument("--json", action="store_true")
+    health.set_defaults(func=cmd_health)
 
     srv = sub.add_parser("serve", help="run the JSON API (no UI)")
     srv.add_argument("--host", default="127.0.0.1")

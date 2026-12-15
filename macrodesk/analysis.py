@@ -106,6 +106,76 @@ def _weighted_median(values: list[float], weights: list[float]) -> float:
     return ordered[-1][0]
 
 
+def data_health(con: sqlite3.Connection, stale_minutes: int = 45) -> dict:
+    """Flag when the calendar sync or the latest print has gone stale.
+
+    The updater runs every 15 minutes. If no sync has landed in 45 minutes,
+    or no new actual in 24 hours while high-impact events were due, something
+    is wrong (feed change, block, workflow dropped) and the page should say so.
+    """
+    now = datetime.now(timezone.utc)
+
+    def age(iso: str | None) -> int | None:
+        if not iso:
+            return None
+        try:
+            moment = datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        except (ValueError, TypeError):
+            return None
+        return max(0, int((now - moment).total_seconds() // 60))
+
+    last_sync = con.execute(
+        "select ran_at, fetched, error from sync_log order by id desc limit 1"
+    ).fetchone()
+    last_actual = con.execute(
+        "select released_at, event_key, title from events where actual is not null"
+        " and released_at is not null order by released_at desc limit 1"
+    ).fetchone()
+    due_no_actual = con.execute(
+        "select count(*) c from events where actual is null and scheduled_at < ?"
+        " and impact = 'high'",
+        (now.strftime("%Y-%m-%dT%H:%M:%SZ"),),
+    ).fetchone()["c"]
+
+    sync_age = age(last_sync["ran_at"]) if last_sync else None
+    actual_age = age(last_actual["released_at"]) if last_actual else None
+    sync_error = last_sync["error"] if last_sync else None
+
+    reasons: list[str] = []
+    if sync_age is None:
+        reasons.append("no sync has ever run")
+    elif sync_age > stale_minutes:
+        reasons.append(f"last sync was {sync_age} min ago")
+    if sync_error:
+        reasons.append(f"last sync failed: {sync_error}")
+    if due_no_actual:
+        reasons.append(f"{due_no_actual} past high-impact releases have no actual")
+
+    ok = not reasons
+    if ok:
+        status = "LIVE"
+        detail = f"Synced {sync_age} min ago · last print {actual_age} min ago"
+    else:
+        status = "STALE"
+        detail = "; ".join(reasons)
+
+    return {
+        "ok": ok,
+        "status": status,
+        "detail": detail,
+        "checked_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "last_sync": last_sync["ran_at"] if last_sync else None,
+        "sync_age_minutes": sync_age,
+        "last_sync_fetched": last_sync["fetched"] if last_sync else None,
+        "sync_error": sync_error,
+        "last_actual": last_actual["released_at"] if last_actual else None,
+        "last_actual_event": last_actual["title"] if last_actual else None,
+        "last_actual_age_minutes": actual_age,
+        "past_high_impact_without_actual": due_no_actual,
+        "stale_after_minutes": stale_minutes,
+    }
+
+
 def _event_category(row: sqlite3.Row) -> str:
     guessed = catalog.categorize(row["title"] or "")
     return guessed if guessed != "OTHER" else (row["category"] or "OTHER")

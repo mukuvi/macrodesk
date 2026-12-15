@@ -153,6 +153,7 @@
     <div>
       <h1>Macro<span>Desk</span></h1>
       <p class="sub">CPI · PPI · NFP · FOMC by month: consensus, actual, call.</p>
+      <p class="sub" id="data-health">Checking data…</p>
     </div>
     <button id="refresh" type="button">Refresh</button>
   </div>
@@ -277,6 +278,21 @@ function shortDate(iso) {
   const d = new Date(iso);
   if (isNaN(d)) return iso.slice(0, 10);
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function showHealth(health) {
+  const el = $("data-health");
+  if (!el || !health) return;
+  const last = health.last_sync ? new Date(health.last_sync) : null;
+  const mins = last && !isNaN(last)
+    ? Math.max(0, Math.floor((Date.now() - last.getTime()) / 60000)) : null;
+  const limit = health.stale_after_minutes || 45;
+  const ok = !!health.ok && mins !== null && mins <= limit;
+  let detail = health.detail;
+  if (mins !== null) detail = `last sync ${mins} min ago · ${detail}`;
+  el.textContent = `${ok ? "● LIVE" : "● STALE"} · ${detail}`;
+  el.style.color = ok ? "" : "#b91c1c";
+  el.title = detail;
 }
 
 function callOf(card) {
@@ -586,6 +602,7 @@ async function refresh(silent = false) {
       const res = await fetch(staticUrl(), { cache: "no-store" });
       if (!res.ok) throw new Error("refresh failed");
       STATIC = await res.json();
+      showHealth(STATIC.health);
       if (STATIC.months) rebuildMonths(STATIC.months);
     } else {
       const res = await fetch("/api/months");
@@ -612,6 +629,7 @@ async function boot() {
     const res = await fetch(staticUrl(), { cache: "no-store" });
     if (res.ok) {
       STATIC = await res.json();
+      showHealth(STATIC.health);
       setupMonths(STATIC.months || []);
       await load();
       setInterval(() => refresh(true), 60 * 1000);

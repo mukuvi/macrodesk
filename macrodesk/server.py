@@ -188,6 +188,7 @@ class Handler(BaseHTTPRequestHandler):
                         "events": events,
                         "resolved": resolved,
                         "last_sync": last["ran_at"] if last else None,
+                        "health": analysis.data_health(con),
                     }
                 )
 

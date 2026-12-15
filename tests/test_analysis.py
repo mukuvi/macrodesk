@@ -356,5 +356,47 @@ class CallTests(unittest.TestCase):
             con.close()
 
 
+class DataHealthTests(unittest.TestCase):
+    def test_no_sync_is_stale(self):
+        con = db.connect(":memory:")
+        try:
+            health = analysis.data_health(con)
+            self.assertEqual(health["status"], "STALE")
+            self.assertFalse(health["ok"])
+            self.assertIn("no sync", health["detail"])
+        finally:
+            con.close()
+
+    def test_recent_sync_is_live(self):
+        con = db.connect(":memory:")
+        try:
+            now = db.now_iso()
+            con.execute(
+                "insert into sync_log (ran_at, source, fetched) values (?, 'test', 1)",
+                (now,),
+            )
+            health = analysis.data_health(con)
+            self.assertEqual(health["status"], "LIVE")
+            self.assertTrue(health["ok"])
+            self.assertEqual(health["sync_age_minutes"], 0)
+        finally:
+            con.close()
+
+    def test_past_high_impact_without_actual_is_stale(self):
+        con = db.connect(":memory:")
+        try:
+            now = db.now_iso()
+            con.execute(
+                "insert into sync_log (ran_at, source, fetched) values (?, 'test', 1)",
+                (now,),
+            )
+            add(con, when="2020-01-01T12:30:00Z", actual=None, forecast=0.2)
+            health = analysis.data_health(con)
+            self.assertEqual(health["status"], "STALE")
+            self.assertEqual(health["past_high_impact_without_actual"], 1)
+        finally:
+            con.close()
+
+
 if __name__ == "__main__":
     unittest.main()

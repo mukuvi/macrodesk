@@ -411,7 +411,9 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
     actual = row["actual"]
     threshold = meaningful(unit, forecast)
 
-    history_rows = resolved_rows(con, row["event_key"], exclude_id=row["id"])
+    # Include the current row when released so the newest print shows in the
+    # history table. Upcoming rows have no actual, so resolved_rows skips them.
+    history_rows = resolved_rows(con, row["event_key"])
     history_surprises = [float(r["actual"]) - float(r["forecast"]) for r in history_rows]
     history = [
         {

@@ -88,16 +88,17 @@ def round_for_unit(value: float, unit: str) -> float:
     return round(value, 1)
 
 
-def format_value(value: float | None, unit: str = "") -> str:
+def format_value(value: float | None, unit: str = "", signed: bool = False) -> str:
     if value is None:
         return "-"
     if abs(value) < 0.05 and unit == "%":
         value = 0.0
+    sign = "+" if signed and value > 0 else ""
     if unit == "K":
-        return f"{value:,.0f}K"
+        return f"{sign}{value:,.0f}K"
     if unit in ("M", "B", "T"):
-        return f"{value:,.1f}{unit}"
+        return f"{sign}{value:,.1f}{unit}"
     if unit == "%":
-        return f"{value:.1f}%"
+        return f"{sign}{value:.1f}%"
     text = f"{value:.2f}".rstrip("0").rstrip(".")
-    return text or "0"
+    return f"{sign}{text or '0'}"

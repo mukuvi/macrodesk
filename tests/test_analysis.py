@@ -70,13 +70,15 @@ class PlaybookTests(unittest.TestCase):
         self.assertEqual(card["classification"], "hot")
         self.assertAlmostEqual(card["surprise"], 0.4, places=6)
         self.assertIsNotNone(card["z"])
-        self.assertIn("gold offered", card["lines"][0])
+        self.assertIn("gold offered", " ".join(card["lines"]))
+        self.assertIn("above forecast", card["news"]["headline"])
 
     def test_released_in_line(self):
         add(self.con, when="2026-12-15T13:30:00Z", actual=0.3, forecast=0.3)
         card = analysis.playbook(self.con, latest(self.con))
         self.assertEqual(card["classification"], "in-line")
-        self.assertIn("priced in", card["lines"][0])
+        self.assertIn("priced in", " ".join(card["lines"]))
+        self.assertIn("in line", card["news"]["headline"])
 
     def test_no_forecast(self):
         add(self.con, when="2026-12-15T13:30:00Z", actual=None, forecast=None)
@@ -99,7 +101,7 @@ class DirectionTests(unittest.TestCase):
             )
             card = analysis.playbook(con, latest(con, "USD.UNEMPLOYMENT"))
             self.assertEqual(card["direction"], "dovish")
-            self.assertIn("USD softer", card["lines"][0])
+            self.assertIn("USD softer", " ".join(card["lines"]))
         finally:
             con.close()
 
@@ -140,11 +142,15 @@ class ProjectionTests(unittest.TestCase):
         proj = card["projection"]
         self.assertTrue(proj["ready"])
         self.assertEqual(proj["samples"], 5)
-        self.assertAlmostEqual(proj["projected"], 0.1, places=6)
+        # Median surprise is -0.1 but recent releases (+0.4, 0.0) pull the
+        # recency-weighted bias to 0.0, so projection stays at consensus.
+        self.assertAlmostEqual(proj["median_surprise"], -0.1, places=6)
+        self.assertAlmostEqual(proj["weighted_median_surprise"], 0.0, places=6)
+        self.assertAlmostEqual(proj["projected"], 0.2, places=6)
         self.assertEqual(proj["p_soft"], 0.6)
         self.assertEqual(proj["p_inline"], 0.2)
         self.assertEqual(proj["p_hot"], 0.2)
-        self.assertEqual(proj["lean"], "dovish")
+        self.assertEqual(proj["lean"], "flat")
 
     def test_projection_needs_history(self):
         con = db.connect(":memory:")

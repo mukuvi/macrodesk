@@ -89,6 +89,9 @@ def _print_card(card: dict) -> None:
     print(f"  consensus {parse.format_value(card['forecast'], card['unit'])}"
           f" · previous {parse.format_value(card['previous'], card['unit'])}"
           f" · {state}")
+    news = card.get("news") or {}
+    if news.get("headline"):
+        print(f"  news: {news['headline']}")
     for line in card["lines"]:
         print(f"  · {line}")
     if card["history"]:
@@ -113,6 +116,8 @@ def _print_card(card: dict) -> None:
               f" (edge {proj.get('call_edge', 0):+.2f} · {proj.get('instrument', '')})")
     else:
         print(f"  projection {proj.get('note', '-')} · call {proj.get('call', 'WAIT')}")
+    if news.get("summary"):
+        print(f"  summary: {news['summary']}")
     print()
 
 
@@ -156,6 +161,50 @@ def cmd_playbook(args: argparse.Namespace) -> int:
     else:
         for card in cards:
             _print_card(card)
+    return 0
+
+
+def cmd_news(args: argparse.Namespace) -> int:
+    con = db.connect()
+    try:
+        cards = analysis.playbook_window(
+            con,
+            args.days,
+            args.tz,
+            {args.impact} if args.impact != "all" else None,
+            args.ccy or None,
+            include_released=True,
+            lookback_days=args.days,
+        )
+    finally:
+        con.close()
+    cards = list(reversed(cards))  # newest first
+    if args.limit:
+        cards = cards[: args.limit]
+    if args.json:
+        payload = []
+        for card in cards:
+            payload.append({
+                "event_key": card.get("event_key"),
+                "title": card.get("title"),
+                "scheduled_local": card.get("scheduled_local"),
+                "state": card.get("state"),
+                "news": card.get("news"),
+            })
+        _json(payload)
+    else:
+        if not cards:
+            print("no news in this window")
+            return 0
+        for card in cards:
+            news = card.get("news") or {}
+            state = "RELEASED" if card.get("state") == "released" else "UPCOMING"
+            print(f"[{state}] {news.get('headline', card.get('title', 'event'))}")
+            if news.get("summary"):
+                print(f"  {news['summary']}")
+            if card.get("source_url"):
+                print(f"  source: {card['source_url']}")
+            print()
     return 0
 
 
@@ -332,6 +381,15 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--tz", default="Africa/Nairobi")
     play.add_argument("--json", action="store_true")
     play.set_defaults(func=cmd_playbook)
+
+    news = sub.add_parser("news", help="generate news briefs for recent/upcoming events")
+    news.add_argument("--days", type=int, default=7)
+    news.add_argument("--impact", default="high", choices=("all", "high", "medium", "low"))
+    news.add_argument("--ccy", default="")
+    news.add_argument("--tz", default="Africa/Nairobi")
+    news.add_argument("--limit", type=int, default=10)
+    news.add_argument("--json", action="store_true")
+    news.set_defaults(func=cmd_news)
 
     srv = sub.add_parser("serve", help="run the JSON API (no UI)")
     srv.add_argument("--host", default="127.0.0.1")

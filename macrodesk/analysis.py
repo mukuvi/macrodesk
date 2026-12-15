@@ -94,12 +94,24 @@ def _stance(currency: str, direction: str, category: str) -> str:
     return text
 
 
+def _weighted_median(values: list[float], weights: list[float]) -> float:
+    ordered = sorted(zip(values, weights), key=lambda item: item[0])
+    total = sum(weights)
+    cutoff = total / 2
+    running = 0.0
+    for value, weight in ordered:
+        running += weight
+        if running >= cutoff:
+            return value
+    return ordered[-1][0]
+
+
 def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) -> dict:
     """A call from the event's own history.
 
     It counts how often the dollar surprised soft or hot against forecast and
-    turns that into a side. A published forecast is only needed for the expected
-    print, not for the call.
+    turns that into a side. Recent releases are weighted more than older ones.
+    A published forecast is only needed for the expected print, not for the call.
     """
     unit = row["unit"] or ""
     forecast = row["forecast"]
@@ -120,27 +132,64 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
         }
 
     threshold = meaningful(unit, forecast)
+    # Linear recency weights: oldest=1 ... newest=n
+    weights = [float(i + 1) for i in range(samples)]
+    total_w = sum(weights)
+
     median = statistics.median(surprises)
+    w_median = _weighted_median(surprises, weights)
     mean = statistics.mean(surprises)
     sigma = statistics.pstdev(surprises) if samples > 1 else 0.0
+
     counts = {"soft": 0, "in-line": 0, "hot": 0}
-    for surprise in surprises:
-        counts[_classify(surprise, threshold)] += 1
+    w_counts = {"soft": 0.0, "in-line": 0.0, "hot": 0.0}
+    recent = surprises[-3:]
+    recent_counts = {"soft": 0, "in-line": 0, "hot": 0}
+    for surprise, weight in zip(surprises, weights):
+        kind = _classify(surprise, threshold)
+        counts[kind] += 1
+        w_counts[kind] += weight
+    for surprise in recent:
+        recent_counts[_classify(surprise, threshold)] += 1
 
     slug = catalog.slug_of(row["event_key"])
-    lean = _direction(slug, median, threshold)
-    confidence = "low" if samples < 6 else "medium" if samples < 12 else "moderate"
-    edge = counts["soft"] / samples - counts["hot"] / samples
+    # Use weighted median for the bias/lean (more responsive to recent habit).
+    lean = _direction(slug, w_median, threshold)
 
-    if edge >= 0.2:
+    edge = counts["soft"] / samples - counts["hot"] / samples
+    w_edge = (w_counts["soft"] - w_counts["hot"]) / total_w
+    recent_n = len(recent)
+    recent_edge = (recent_counts["soft"] - recent_counts["hot"]) / recent_n
+
+    # Conviction blends overall edge, recency-weighted edge, and recent streak.
+    conviction = min(1.0, max(0.0, (abs(w_edge) * 0.55 + abs(edge) * 0.25 + abs(recent_edge) * 0.20)))
+    if samples < 6:
+        confidence = "low"
+    elif samples < 12:
+        confidence = "medium" if conviction < 0.45 else "high"
+    else:
+        confidence = "moderate" if conviction < 0.45 else "high"
+
+    # Decide side: prefer weighted edge, then weighted median.
+    if w_edge >= 0.18:
         soft_side = True
-    elif edge <= -0.2:
+    elif w_edge <= -0.18:
+        soft_side = False
+    elif w_median < -threshold / 2:
+        soft_side = True
+    elif w_median > threshold / 2:
         soft_side = False
     elif median < 0:
         soft_side = True
     elif median > 0:
         soft_side = False
     else:
+        soft_side = None
+
+    # If recent releases strongly disagree with the old edge, reduce to no-trade.
+    if soft_side is True and recent_edge <= -0.34 and w_edge < 0.35:
+        soft_side = None
+    if soft_side is False and recent_edge >= 0.34 and w_edge > -0.35:
         soft_side = None
 
     if row["currency"] == "USD" and row["category"] in catalog.RISK_CATEGORIES:
@@ -153,28 +202,45 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
                 f"SELL {row['currency']}" if soft_side else
                 f"BUY {row['currency']}")
 
+    recent_text = (
+        f"Last {recent_n}: {recent_counts['soft']} soft, {recent_counts['in-line']} in-line, "
+        f"{recent_counts['hot']} hot."
+    )
     call_note = "Statistical lean, not investment advice."
     if call == "BUY GOLD":
-        reason = ("The dollar has been coming in weaker than forecast, and a "
-                  "weaker dollar usually lifts gold. That is why this is a buy.")
+        reason = (
+            "The dollar has been coming in weaker than forecast more often than not, "
+            "and a weaker dollar usually lifts gold. "
+            f"{recent_text}"
+        )
     elif call == "SELL GOLD":
-        reason = ("The dollar has been coming in stronger than forecast, and a "
-                  "stronger dollar usually pushes gold down. That is why this "
-                  "is a sell.")
+        reason = (
+            "The dollar has been coming in stronger than forecast more often than not, "
+            "and a stronger dollar usually pushes gold down. "
+            f"{recent_text}"
+        )
     elif call.startswith("BUY"):
-        reason = (f"{row['currency']} keeps beating forecasts, so the call is "
-                  f"buy {row['currency']}.")
+        reason = (
+            f"{row['currency']} has been beating forecasts more often than not. "
+            f"{recent_text}"
+        )
     elif call.startswith("SELL"):
-        reason = (f"{row['currency']} keeps missing forecasts, so the call is "
-                  f"sell {row['currency']}.")
+        reason = (
+            f"{row['currency']} has been missing forecasts more often than not. "
+            f"{recent_text}"
+        )
     else:
-        reason = ("The dollar has surprised both ways about equally, so there "
-                  "is no clear side. Stay out.")
+        reason = (
+            "Surprises are mixed, or recent releases conflict with the older bias, "
+            f"so there is no clear side. {recent_text}"
+        )
     if forecast is None:
         reason = "No forecast is out yet. " + reason
 
+    # Bias-adjusted projection: use weighted median surprise (more recent-aware).
+    bias = w_median
     projected = (
-        parse.round_for_unit(float(forecast) + median, unit)
+        parse.round_for_unit(float(forecast) + bias, unit)
         if forecast is not None else None
     )
 
@@ -189,20 +255,27 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
         "projected": projected,
         "has_forecast": forecast is not None,
         "median_surprise": round(median, 4),
+        "weighted_median_surprise": round(w_median, 4),
         "mean_surprise": round(mean, 4),
         "sigma": round(sigma, 4),
         "p_soft": round(counts["soft"] / samples, 3),
         "p_inline": round(counts["in-line"] / samples, 3),
         "p_hot": round(counts["hot"] / samples, 3),
+        "recent_soft": recent_counts["soft"],
+        "recent_inline": recent_counts["in-line"],
+        "recent_hot": recent_counts["hot"],
         "lean": lean,
         "lean_text": _stance(row["currency"], lean, row["category"]),
         "confidence": confidence,
+        "conviction": round(conviction, 3),
         "call": call,
         "call_edge": round(edge, 3),
+        "weighted_edge": round(w_edge, 3),
+        "recent_edge": round(recent_edge, 3),
         "instrument": instrument,
         "call_note": call_note,
         "call_reason": reason,
-        "note": f"Based on {samples} past releases.",
+        "note": f"Based on {samples} past releases (recent-weighted).",
     }
 
 
@@ -220,6 +293,113 @@ def _row_dict(row: sqlite3.Row) -> dict:
         "previous": row["previous"],
         "unit": row["unit"],
         "released_at": row["released_at"],
+        "source_url": row["source_url"],
+    }
+
+
+def _surprise_label(surprise: float, threshold: float) -> str:
+    if abs(surprise) < threshold - 1e-9:
+        return "in line with forecast"
+    size = abs(surprise)
+    if size >= threshold * 3:
+        tone = "well"
+    elif size >= threshold * 2:
+        tone = "clearly"
+    else:
+        tone = "slightly"
+    side = "above" if surprise > 0 else "below"
+    return f"{tone} {side} forecast"
+
+
+def _market_line(currency: str, category: str, direction: str) -> str:
+    stance = _stance(currency, direction, category)
+    if direction == "flat":
+        return f"Market read: {stance}."
+    if currency == "USD" and category in catalog.RISK_CATEGORIES:
+        if direction == "hawkish":
+            return "Market read: USD firmer, gold offered on a hotter print."
+        return "Market read: USD softer, gold bid on a cooler print."
+    if direction == "hawkish":
+        return f"Market read: {currency} firmer (hawkish surprise)."
+    return f"Market read: {currency} softer (dovish surprise)."
+
+
+def news_brief(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairobi") -> dict:
+    """A plain-language news brief for an event (released or upcoming)."""
+    slug = catalog.slug_of(row["event_key"])
+    unit = row["unit"] or ""
+    forecast = row["forecast"]
+    actual = row["actual"]
+    previous = row["previous"]
+    threshold = meaningful(unit, forecast)
+    when = _to_local(row["scheduled_at"], tz)
+    title = f"{row['currency']} {row['title']}"
+
+    actual_s = parse.format_value(float(actual), unit) if actual is not None else None
+    forecast_s = parse.format_value(float(forecast), unit) if forecast is not None else "n/a"
+    previous_s = parse.format_value(float(previous), unit) if previous is not None else "n/a"
+    proj = projection(con, row)
+
+    if actual is not None and forecast is not None:
+        surprise = float(actual) - float(forecast)
+        direction = _direction(slug, surprise, threshold)
+        surprise_s = parse.format_value(surprise, unit, signed=True)
+        label = _surprise_label(surprise, threshold)
+        headline = f"{title}: {actual_s} vs {forecast_s} forecast ({label})"
+        summary = (
+            f"{title} printed {actual_s} on {when}, {label} ({forecast_s} forecast, "
+            f"surprise {surprise_s}). Previous was {previous_s}. "
+            f"{_market_line(row['currency'], row['category'], direction)}"
+        )
+        what_it_means = _stance(row["currency"], direction, row["category"])
+    elif actual is not None:
+        headline = f"{title}: {actual_s} (no forecast)"
+        summary = (
+            f"{title} printed {actual_s} on {when}. No consensus forecast was available; "
+            f"previous was {previous_s}."
+        )
+        what_it_means = "No forecast to judge surprise."
+        direction = "flat"
+        surprise_s = None
+        label = "no forecast"
+    else:
+        call = proj.get("call", "NO TRADE")
+        projected = proj.get("projected")
+        projected_s = (
+            parse.format_value(float(projected), unit)
+            if projected is not None else None
+        )
+        lean = proj.get("lean_text", "No clear lean yet.")
+        headline = f"{title} due {when}: forecast {forecast_s}"
+        if projected_s and forecast is not None:
+            headline += f", bias-adjusted {projected_s} ({call})"
+        bits = [
+            f"{title} is due {when}. Consensus: {forecast_s}. Previous: {previous_s}."
+        ]
+        if projected_s and forecast is not None:
+            bits.append(
+                f"Bias-adjusted expectation: {projected_s} (median historical surprise "
+                f"{parse.format_value(float(proj['median_surprise']), unit, signed=True)}, "
+                f"n={proj.get('samples', 0)})."
+            )
+        bits.append(f"Model lean: {call}. {proj.get('call_reason', '')}")
+        summary = " ".join(bits)
+        what_it_means = lean
+        direction = proj.get("lean", "flat")
+        surprise_s = None
+        label = "upcoming"
+
+    return {
+        "headline": headline,
+        "summary": summary,
+        "what_it_means": what_it_means,
+        "direction": direction,
+        "surprise_label": label,
+        "surprise": surprise_s,
+        "actual": actual_s,
+        "forecast": forecast_s,
+        "previous": previous_s,
+        "when": when,
         "source_url": row["source_url"],
     }
 
@@ -270,12 +450,19 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
 
     if forecast is None:
         result["lines"] = ["No forecast yet; the call comes from past releases."]
+        result["news"] = news_brief(con, row, tz)
         return result
 
     if actual is not None:
         surprise = float(actual) - float(forecast)
         classification = _classify(surprise, threshold)
         direction = _direction(slug, surprise, threshold)
+        previous = row["previous"]
+        prev_line = (
+            f"Previous {parse.format_value(float(previous), unit)}."
+            if previous is not None else "Previous n/a."
+        )
+        surprise_s = parse.format_value(surprise, unit, signed=True)
         result.update(
             {
                 "surprise": round(surprise, 4),
@@ -283,12 +470,15 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
                 "classification": classification,
                 "direction": direction,
                 "lines": [
-                    f"{parse.format_value(float(actual), unit)} vs "
-                    f"{parse.format_value(float(forecast), unit)} consensus → "
-                    f"{_stance(row['currency'], direction, row['category'])}"
+                    f"Actual {parse.format_value(float(actual), unit)} vs "
+                    f"consensus {parse.format_value(float(forecast), unit)} "
+                    f"({surprise_s}, {_surprise_label(surprise, threshold)}).",
+                    prev_line,
+                    _market_line(row["currency"], row["category"], direction),
                 ],
             }
         )
+        result["news"] = news_brief(con, row, tz)
         return result
 
     low = parse.round_for_unit(float(forecast) - threshold, unit)
@@ -309,6 +499,7 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
             ],
         }
     )
+    result["news"] = news_brief(con, row, tz)
     return result
 
 

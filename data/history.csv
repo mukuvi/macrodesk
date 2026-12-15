@@ -243,9 +243,9 @@ EUR.FINAL_CORE_CPI_Y_Y,Final Core CPI y/y,EUR,CPI,low,2026-12-17T10:00:00Z,,2.4%
 EUR.FINAL_CPI_Y_Y,Final CPI y/y,EUR,CPI,low,2026-12-17T10:00:00Z,,3.7%,3.7%,%,forexfactory,https://www.forexfactory.com/calendar/166-ez-final-cpi-yy
 EUR.EU_ECONOMIC_SUMMIT,EU Economic Summit,EUR,OTHER,medium,2026-12-17T11:15:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/369-ez-eu-economic-summit
 GBP.MONETARY_POLICY_SUMMARY,Monetary Policy Summary,GBP,OTHER,high,2026-12-17T12:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/628-uk-monetary-policy-summary
-GBP.MPC_OFFICIAL_BANK_RATE_VOTES,MPC Official Bank Rate Votes,GBP,OTHER,high,2026-12-17T12:00:00Z,,5,9,,forexfactory,https://www.forexfactory.com/calendar/305-uk-mpc-official-bank-rate-votes
-GBP.OFFICIAL_BANK_RATE,Official Bank Rate,GBP,OTHER,high,2026-12-17T12:00:00Z,,4.2%,4.0%,%,forexfactory,https://www.forexfactory.com/calendar/15-uk-official-bank-rate
-EUR.MAIN_REFINANCING_RATE,Main Refinancing Rate,EUR,OTHER,high,2026-12-17T13:15:00Z,,2.9%,2.6%,%,forexfactory,https://www.forexfactory.com/calendar/12-ez-main-refinancing-rate
+GBP.MPC_OFFICIAL_BANK_RATE_VOTES,MPC Official Bank Rate Votes,GBP,RATES,high,2026-12-17T12:00:00Z,,5,9,,forexfactory,https://www.forexfactory.com/calendar/305-uk-mpc-official-bank-rate-votes
+GBP.OFFICIAL_BANK_RATE,Official Bank Rate,GBP,RATES,high,2026-12-17T12:00:00Z,,4.2%,4.0%,%,forexfactory,https://www.forexfactory.com/calendar/15-uk-official-bank-rate
+EUR.MAIN_REFINANCING_RATE,Main Refinancing Rate,EUR,RATES,high,2026-12-17T13:15:00Z,,2.9%,2.6%,%,forexfactory,https://www.forexfactory.com/calendar/12-ez-main-refinancing-rate
 EUR.MONETARY_POLICY_STATEMENT,Monetary Policy Statement,EUR,OTHER,high,2026-12-17T13:15:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/825-ez-monetary-policy-statement
 CAD.FOREIGN_SECURITIES_PURCHASES,Foreign Securities Purchases,CAD,OTHER,low,2026-12-17T13:30:00Z,,15.5B,19.5B,B,forexfactory,https://www.forexfactory.com/calendar/374-ca-foreign-securities-purchases
 CAD.IPPI_M_M,IPPI m/m,CAD,PPI,low,2026-12-17T13:30:00Z,,-0.1%,0.3%,%,forexfactory,https://www.forexfactory.com/calendar/90-ca-ippi-mm
@@ -265,7 +265,7 @@ NZD.TRADE_BALANCE,Trade Balance,NZD,OTHER,low,2026-12-17T21:45:00Z,,"-1,630.0M",
 JPY.NATIONAL_CORE_CPI_Y_Y,National Core CPI y/y,JPY,CPI,low,2026-12-17T23:30:00Z,,2.6%,2.2%,%,forexfactory,https://www.forexfactory.com/calendar/174-jn-national-core-cpi-yy
 NZD.ANZ_BUSINESS_CONFIDENCE,ANZ Business Confidence,NZD,SURVEY,low,2026-12-18T00:00:00Z,,,57,,forexfactory,https://www.forexfactory.com/calendar/319-nz-anz-business-confidence
 GBP.GFK_CONSUMER_CONFIDENCE,GfK Consumer Confidence,GBP,SURVEY,low,2026-12-18T00:01:00Z,,-21,-22,,forexfactory,https://www.forexfactory.com/calendar/188-uk-gfk-consumer-confidence
-JPY.BOJ_POLICY_RATE,BOJ Policy Rate,JPY,OTHER,high,2026-12-18T03:30:00Z,,1.5%,1.2%,%,forexfactory,https://www.forexfactory.com/calendar/641-jn-boj-policy-rate
+JPY.BOJ_POLICY_RATE,BOJ Policy Rate,JPY,RATES,high,2026-12-18T03:30:00Z,,1.5%,1.2%,%,forexfactory,https://www.forexfactory.com/calendar/641-jn-boj-policy-rate
 JPY.MONETARY_POLICY_STATEMENT,Monetary Policy Statement,JPY,OTHER,high,2026-12-18T03:30:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/371-jn-monetary-policy-statement
 JPY.BOJ_PRESS_CONFERENCE,BOJ Press Conference,JPY,OTHER,high,2026-12-18T06:30:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/20-jn-boj-press-conference
 EUR.GERMAN_GFK_CONSUMER_CLIMATE,German GfK Consumer Climate,EUR,OTHER,low,2026-12-18T07:00:00Z,,-29.7,-30.2,,forexfactory,https://www.forexfactory.com/calendar/335-ge-gfk-consumer-climate

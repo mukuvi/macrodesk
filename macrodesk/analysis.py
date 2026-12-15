@@ -106,6 +106,11 @@ def _weighted_median(values: list[float], weights: list[float]) -> float:
     return ordered[-1][0]
 
 
+def _event_category(row: sqlite3.Row) -> str:
+    guessed = catalog.categorize(row["title"] or "")
+    return guessed if guessed != "OTHER" else (row["category"] or "OTHER")
+
+
 def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) -> dict:
     """A call from the event's own history.
 
@@ -115,6 +120,7 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
     """
     unit = row["unit"] or ""
     forecast = row["forecast"]
+    category = _event_category(row)
     rows = resolved_rows(con, row["event_key"], exclude_id=row["id"])
     surprises = [float(r["actual"]) - float(r["forecast"]) for r in rows]
     samples = len(surprises)
@@ -161,8 +167,53 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
     recent_n = len(recent)
     recent_edge = (recent_counts["soft"] - recent_counts["hot"]) / recent_n
 
+    # Direction-aware scores (+1 hawkish, -1 dovish). _direction inverts
+    # events like unemployment where a higher print is actually dovish.
+    dirs = [_direction(slug, s, threshold) for s in surprises]
+    bias_hawkish = sum(
+        weight for d, weight in zip(dirs, weights) if d == "hawkish"
+    ) / total_w - sum(
+        weight for d, weight in zip(dirs, weights) if d == "dovish"
+    ) / total_w
+    recent_dirs = [_direction(slug, s, threshold) for s in recent]
+    momentum_hawkish = (
+        sum(d == "hawkish" for d in recent_dirs)
+        - sum(d == "dovish" for d in recent_dirs)
+    ) / recent_n
+
+    # Policy-rate events often print exactly in line, so surprise bias is zero.
+    # Their level trend (hiking vs cutting) is the usable signal instead.
+    policy_hawkish = None
+    if category == "RATES":
+        levels = [float(r["actual"]) for r in rows
+                  if r["actual"] is not None and float(r["actual"]) != 0]
+        if len(levels) >= 4:
+            trend = levels[-1] - statistics.mean(levels[-4:-1])
+            if abs(trend) >= max(threshold, 0.1):
+                policy_hawkish = 1.0 if trend > 0 else -1.0
+
+    # Blend: established bias first, then recent momentum, then policy trend.
+    score = bias_hawkish
+    signal_source = "surprise bias"
+    if abs(score) < 0.18 and abs(momentum_hawkish) >= 0.34:
+        score = momentum_hawkish * 0.6
+        signal_source = "recent momentum"
+    if abs(score) < 0.05 and policy_hawkish is not None:
+        score = policy_hawkish * 0.6
+        signal_source = "policy trend"
+    # A strong recent reversal overrides a stale bias rather than going flat.
+    if abs(momentum_hawkish) >= 0.67 and (
+        (score > 0 and momentum_hawkish < 0) or (score < 0 and momentum_hawkish > 0)
+    ):
+        score = momentum_hawkish * 0.6
+        signal_source = "recent momentum"
+
+    soft_side = None if abs(score) < 0.05 else score < 0
+
     # Conviction blends overall edge, recency-weighted edge, and recent streak.
-    conviction = min(1.0, max(0.0, (abs(w_edge) * 0.55 + abs(edge) * 0.25 + abs(recent_edge) * 0.20)))
+    conviction = min(1.0, max(0.0, (abs(bias_hawkish) * 0.55 + abs(edge) * 0.25 + abs(momentum_hawkish) * 0.20)))
+    if signal_source != "surprise bias":
+        conviction *= 0.7  # momentum/policy lean is softer than a proven habit
     if samples < 6:
         confidence = "low"
     elif samples < 12:
@@ -170,29 +221,7 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
     else:
         confidence = "moderate" if conviction < 0.45 else "high"
 
-    # Decide side: prefer weighted edge, then weighted median.
-    if w_edge >= 0.18:
-        soft_side = True
-    elif w_edge <= -0.18:
-        soft_side = False
-    elif w_median < -threshold / 2:
-        soft_side = True
-    elif w_median > threshold / 2:
-        soft_side = False
-    elif median < 0:
-        soft_side = True
-    elif median > 0:
-        soft_side = False
-    else:
-        soft_side = None
-
-    # If recent releases strongly disagree with the old edge, reduce to no-trade.
-    if soft_side is True and recent_edge <= -0.34 and w_edge < 0.35:
-        soft_side = None
-    if soft_side is False and recent_edge >= 0.34 and w_edge > -0.35:
-        soft_side = None
-
-    if row["currency"] == "USD" and row["category"] in catalog.RISK_CATEGORIES:
+    if row["currency"] == "USD" and category in catalog.RISK_CATEGORIES:
         instrument = "GOLD"
         call = ("NO TRADE" if soft_side is None else
                 "BUY GOLD" if soft_side else "SELL GOLD")
@@ -204,7 +233,7 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
 
     recent_text = (
         f"Last {recent_n}: {recent_counts['soft']} soft, {recent_counts['in-line']} in-line, "
-        f"{recent_counts['hot']} hot."
+        f"{recent_counts['hot']} hot. Source: {signal_source}."
     )
     call_note = "Statistical lean, not investment advice."
     if call == "BUY GOLD":
@@ -231,8 +260,8 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
         )
     else:
         reason = (
-            "Surprises are mixed, or recent releases conflict with the older bias, "
-            f"so there is no clear side. {recent_text}"
+            "Surprises are mixed and recent momentum is flat, so there is no clear side. "
+            f"{recent_text}"
         )
     if forecast is None:
         reason = "No forecast is out yet. " + reason
@@ -264,6 +293,9 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
         "recent_soft": recent_counts["soft"],
         "recent_inline": recent_counts["in-line"],
         "recent_hot": recent_counts["hot"],
+        "momentum_hawkish": round(momentum_hawkish, 3),
+        "policy_hawkish": None if policy_hawkish is None else round(policy_hawkish, 3),
+        "signal_source": signal_source,
         "lean": lean,
         "lean_text": _stance(row["currency"], lean, row["category"]),
         "confidence": confidence,
@@ -334,6 +366,7 @@ def news_brief(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nair
     threshold = meaningful(unit, forecast)
     when = _to_local(row["scheduled_at"], tz)
     title = f"{row['currency']} {row['title']}"
+    category = _event_category(row)
 
     actual_s = parse.format_value(float(actual), unit) if actual is not None else None
     forecast_s = parse.format_value(float(forecast), unit) if forecast is not None else "n/a"
@@ -349,7 +382,7 @@ def news_brief(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nair
         summary = (
             f"{title} printed {actual_s} on {when}, {label} ({forecast_s} forecast, "
             f"surprise {surprise_s}). Previous was {previous_s}. "
-            f"{_market_line(row['currency'], row['category'], direction)}"
+            f"{_market_line(row['currency'], category, direction)}"
         )
         what_it_means = _stance(row["currency"], direction, row["category"])
     elif actual is not None:

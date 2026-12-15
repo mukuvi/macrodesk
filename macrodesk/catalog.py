@@ -74,7 +74,9 @@ def categorize(title: str) -> str:
         return "EMPLOYMENT"
     if "unemployment" in text or "jobless" in text:
         return "EMPLOYMENT"
-    if "fomc" in text or "federal funds" in text or "rate decision" in text:
+    if ("fomc" in text or "federal funds" in text or "rate decision" in text
+            or "bank rate" in text or "refinancing rate" in text
+            or "policy rate" in text or "interest rate" in text):
         return "RATES"
     if "gdp" in text:
         return "GROWTH"

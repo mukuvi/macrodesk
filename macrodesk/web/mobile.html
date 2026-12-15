@@ -560,7 +560,7 @@ function setupControls() {
     state.calIndex = 0;
     load();
   });
-  $("refresh").addEventListener("click", refresh);
+  $("refresh").addEventListener("click", () => refresh());
   $("tab-calendar").addEventListener("click", () => setTab("calendar"));
   $("tab-big4").addEventListener("click", () => setTab("big4"));
 }
@@ -574,11 +574,13 @@ function setTab(tab) {
   render();
 }
 
-async function refresh() {
+async function refresh(silent = false) {
   const button = $("refresh");
   const label = button.textContent;
-  button.disabled = true;
-  button.textContent = "Refreshing...";
+  if (!silent) {
+    button.disabled = true;
+    button.textContent = "Refreshing...";
+  }
   try {
     if (STATIC) {
       const res = await fetch(staticUrl(), { cache: "no-store" });
@@ -591,11 +593,15 @@ async function refresh() {
     }
     await load();
   } catch (err) {
-    $("calendar-detail").innerHTML =
-      `<p class="muted">Could not refresh: ${esc(err.message)}</p>`;
+    if (!silent) {
+      $("calendar-detail").innerHTML =
+        `<p class="muted">Could not refresh: ${esc(err.message)}</p>`;
+    }
   } finally {
-    button.disabled = false;
-    button.textContent = label;
+    if (!silent) {
+      button.disabled = false;
+      button.textContent = label;
+    }
   }
 }
 
@@ -608,7 +614,7 @@ async function boot() {
       STATIC = await res.json();
       setupMonths(STATIC.months || []);
       await load();
-      setInterval(load, 30 * 60 * 1000);
+      setInterval(() => refresh(true), 60 * 1000);
       return;
     }
   } catch (err) { /* fall back to the live API */ }
@@ -619,7 +625,7 @@ async function boot() {
     const data = await res.json();
     setupMonths(data.months || []);
     await load();
-    setInterval(load, 60000);
+    setInterval(() => refresh(true), 60000);
   } catch (err) {
     $("calendar-body").innerHTML =
       `<tr><td colspan="7" class="empty-row">Could not load data: ${esc(err.message)}</td></tr>`;

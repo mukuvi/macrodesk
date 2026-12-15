@@ -20,26 +20,65 @@ USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) MacroDesk/0.1"
 
 # (key, title, path, category, impact, release hour, minute) in America/New_York.
 SPECS: list[dict] = [
-    {"key": "USD.CPI_MOM", "title": "CPI m/m",
+    {"key": "USD.CPI_MOM", "title": "CPI m/m", "currency": "USD",
      "path": "/calendar/78-us-cpi-mm", "category": "CPI", "impact": "high",
      "hour": 8, "minute": 30},
-    {"key": "USD.CORE_CPI_MOM", "title": "Core CPI m/m",
+    {"key": "USD.CORE_CPI_MOM", "title": "Core CPI m/m", "currency": "USD",
      "path": "/calendar/79-us-core-cpi-mm", "category": "CPI", "impact": "high",
      "hour": 8, "minute": 30},
-    {"key": "USD.PPI_MOM", "title": "PPI m/m",
+    {"key": "USD.PPI_MOM", "title": "PPI m/m", "currency": "USD",
      "path": "/calendar/86-us-ppi-mm", "category": "PPI", "impact": "high",
      "hour": 8, "minute": 30},
-    {"key": "USD.CORE_PPI_MOM", "title": "Core PPI m/m",
+    {"key": "USD.CORE_PPI_MOM", "title": "Core PPI m/m", "currency": "USD",
      "path": "/calendar/87-us-core-ppi-mm", "category": "PPI", "impact": "high",
      "hour": 8, "minute": 30},
-    {"key": "USD.NFP", "title": "Non-Farm Employment Change",
+    {"key": "USD.NFP", "title": "Non-Farm Employment Change", "currency": "USD",
      "path": "/calendar/66-us-non-farm-employment-change", "category": "EMPLOYMENT",
      "impact": "high", "hour": 8, "minute": 30},
     # The statement has no numeric history; the rate decision is the tradeable
     # surprise, so FOMC history is backfilled from the Fed Funds Rate page.
-    {"key": "USD.FED_FUNDS", "title": "Federal Funds Rate",
+    {"key": "USD.FED_FUNDS", "title": "Federal Funds Rate", "currency": "USD",
      "path": "/calendar/1-us-federal-funds-rate", "category": "RATES", "impact": "high",
      "hour": 14, "minute": 0},
+    {"key": "USD.RETAIL_SALES_MOM", "title": "Retail Sales m/m", "currency": "USD",
+     "path": "/calendar/102-us-retail-sales-mm", "category": "CONSUMER", "impact": "high",
+     "hour": 8, "minute": 30},
+    {"key": "USD.CORE_RETAIL_SALES_MOM", "title": "Core Retail Sales m/m", "currency": "USD",
+     "path": "/calendar/112-us-core-retail-sales-mm", "category": "CONSUMER", "impact": "high",
+     "hour": 8, "minute": 30},
+    {"key": "CAD.CPI_MOM", "title": "CPI m/m", "currency": "CAD",
+     "path": "/calendar/80-ca-cpi-mm", "category": "CPI", "impact": "high",
+     "hour": 8, "minute": 30},
+    {"key": "CAD.MEDIAN_CPI_YOY", "title": "Median CPI y/y", "currency": "CAD",
+     "path": "/calendar/659-ca-median-cpi-yy", "category": "CPI", "impact": "high",
+     "hour": 8, "minute": 30},
+    {"key": "CAD.TRIMMED_CPI_YOY", "title": "Trimmed CPI y/y", "currency": "CAD",
+     "path": "/calendar/657-ca-trimmed-cpi-yy", "category": "CPI", "impact": "high",
+     "hour": 8, "minute": 30},
+    {"key": "GBP.UNEMPLOYMENT", "title": "Unemployment Rate", "currency": "GBP",
+     "path": "/calendar/58-uk-unemployment-rate", "category": "EMPLOYMENT", "impact": "high",
+     "hour": 2, "minute": 0},
+    {"key": "GBP.CPI_YOY", "title": "CPI y/y", "currency": "GBP",
+     "path": "/calendar/82-uk-cpi-yy", "category": "CPI", "impact": "high",
+     "hour": 2, "minute": 0},
+    {"key": "GBP.OFFICIAL_BANK_RATE", "title": "Official Bank Rate", "currency": "GBP",
+     "path": "/calendar/15-uk-official-bank-rate", "category": "RATES", "impact": "high",
+     "hour": 7, "minute": 0},
+    {"key": "EUR.MAIN_REFINANCING_RATE", "title": "Main Refinancing Rate", "currency": "EUR",
+     "path": "/calendar/12-ez-main-refinancing-rate", "category": "RATES", "impact": "high",
+     "hour": 8, "minute": 15},
+    {"key": "AUD.EMPLOYMENT_CHANGE", "title": "Employment Change", "currency": "AUD",
+     "path": "/calendar/73-au-employment-change", "category": "EMPLOYMENT", "impact": "high",
+     "hour": 19, "minute": 30},
+    {"key": "AUD.UNEMPLOYMENT", "title": "Unemployment Rate", "currency": "AUD",
+     "path": "/calendar/64-au-unemployment-rate", "category": "EMPLOYMENT", "impact": "high",
+     "hour": 19, "minute": 30},
+    {"key": "NZD.GDP_QOQ", "title": "GDP q/q", "currency": "NZD",
+     "path": "/calendar/30-nz-gdp-qq", "category": "GROWTH", "impact": "high",
+     "hour": 16, "minute": 45},
+    {"key": "JPY.BOJ_POLICY_RATE", "title": "BOJ Policy Rate", "currency": "JPY",
+     "path": "/calendar/641-jn-boj-policy-rate", "category": "RATES", "impact": "high",
+     "hour": 22, "minute": 30},
 ]
 
 MONTHS = {name: index for index, name in enumerate(
@@ -179,10 +218,10 @@ def _upsert_upcoming(con: sqlite3.Connection, spec: dict, upcoming: dict[str, st
           event_key, title, currency, category, impact, scheduled_at,
           forecast_raw, forecast, unit, source, source_url,
           first_seen_at, last_seen_at
-        ) values (?, ?, 'USD', ?, ?, ?, ?, ?, ?, 'ff-upcoming', ?, ?, ?)
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ff-upcoming', ?, ?, ?)
         """,
         (
-            spec["key"], spec["title"], spec["category"], spec["impact"], scheduled,
+            spec["key"], spec["title"], spec.get("currency", "USD"), spec["category"], spec["impact"], scheduled,
             forecast_raw, forecast, unit, url, now, now,
         ),
     )
@@ -243,10 +282,10 @@ def _upsert(con: sqlite3.Connection, spec: dict, row: dict, url: str, now: str) 
           event_key, title, currency, category, impact, scheduled_at,
           actual_raw, forecast_raw, previous_raw, actual, forecast, previous,
           unit, source, source_url, first_seen_at, last_seen_at, released_at
-        ) values (?, ?, 'USD', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ff-history', ?, ?, ?, ?)
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ff-history', ?, ?, ?, ?)
         """,
         (
-            spec["key"], spec["title"], spec["category"], spec["impact"], scheduled,
+            spec["key"], spec["title"], spec.get("currency", "USD"), spec["category"], spec["impact"], scheduled,
             row["actual"], row["forecast"], row["previous"], actual, forecast,
             previous, unit, url, now, now, scheduled,
         ),

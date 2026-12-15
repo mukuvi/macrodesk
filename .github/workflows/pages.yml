@@ -6,8 +6,8 @@ on:
     paths-ignore:
       - data/history.csv
   schedule:
-    # GitHub cron is UTC. Every 6 hours.
-    - cron: "0 */6 * * *"
+    # GitHub cron is UTC. Check often so released prints land quickly.
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:

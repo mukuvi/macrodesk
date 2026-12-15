@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import socket
+import threading
+import time
 import urllib.parse
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import analysis, db
+from . import analysis, db, feed
 
 WEB = Path(__file__).resolve().parent / "web" / "mobile.html"
 
@@ -189,6 +191,14 @@ class Handler(BaseHTTPRequestHandler):
                     }
                 )
 
+            if path == "/api/sync":
+                con = db.connect()
+                try:
+                    fetched, inserted, updated = feed.sync(con)
+                finally:
+                    con.close()
+                return self._json({"ok": True, "fetched": fetched, "inserted": inserted, "updated": updated})
+
             if path == "/api/events":
                 days, lookback, include_released = _range(param)
                 impacts = _parse_impacts(param("impact", "all"))
@@ -263,7 +273,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(str(exc), 500)
 
 
+def _sync_loop(interval: int = 300) -> None:
+    while True:
+        try:
+            con = db.connect()
+            try:
+                feed.sync(con)
+            finally:
+                con.close()
+        except Exception:
+            pass
+        time.sleep(interval)
+
+
 def serve(host: str = "127.0.0.1", port: int = 8099) -> None:
+    # Keep data fresh: sync on start, then every 5 minutes.
+    threading.Thread(target=_sync_loop, daemon=True).start()
     httpd = ThreadingHTTPServer((host, port), Handler)
     print(f"MacroDesk listening on http://{host}:{port}")
     if host in ("0.0.0.0", "", "::"):

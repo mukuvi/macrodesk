@@ -237,10 +237,10 @@ USD.NAHB_HOUSING_MARKET_INDEX,NAHB Housing Market Index,USD,OTHER,low,2026-12-16
 USD.CRUDE_OIL_INVENTORIES,Crude Oil Inventories,USD,OTHER,low,2026-12-16T15:30:00Z,,2.1M,2.4M,M,forexfactory,https://www.forexfactory.com/calendar/10-us-crude-oil-inventories
 NZD.GDP_QOQ,GDP q/q,NZD,GROWTH,high,2026-12-16T21:45:00Z,,0.5%,0.2%,%,forexfactory,https://www.forexfactory.com/calendar/30-nz-gdp-qq
 AUD.MI_INFLATION_EXPECTATIONS,MI Inflation Expectations,AUD,CPI,low,2026-12-17T00:00:00Z,,,5.3%,%,forexfactory,https://www.forexfactory.com/calendar/293-au-mi-inflation-expectations
-AUD.EMPLOYMENT_CHANGE,Employment Change,AUD,EMPLOYMENT,high,2026-12-17T00:30:00Z,,23K,-44K,K,forexfactory,https://www.forexfactory.com/calendar/73-au-employment-change
+AUD.EMPLOYMENT_CHANGE,Employment Change,AUD,EMPLOYMENT,high,2026-12-17T00:30:00Z,,22K,-44K,K,forexfactory,https://www.forexfactory.com/calendar/73-au-employment-change
 AUD.UNEMPLOYMENT,Unemployment Rate,AUD,EMPLOYMENT,high,2026-12-17T00:30:00Z,,4.9%,4.9%,%,forexfactory,https://www.forexfactory.com/calendar/64-au-unemployment-rate
 CHF.SECO_ECONOMIC_FORECASTS,SECO Economic Forecasts,CHF,OTHER,low,2026-12-17T08:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/479-sz-seco-economic-forecasts
-EUR.GERMAN_IFO_BUSINESS_CLIMATE,German ifo Business Climate,EUR,OTHER,low,2026-12-17T09:00:00Z,,90.7,90.6,,forexfactory,https://www.forexfactory.com/calendar/316-ge-ifo-business-climate
+EUR.GERMAN_IFO_BUSINESS_CLIMATE,German ifo Business Climate,EUR,OTHER,low,2026-12-17T09:00:00Z,,90.9,90.6,,forexfactory,https://www.forexfactory.com/calendar/316-ge-ifo-business-climate
 EUR.FINAL_CORE_CPI_Y_Y,Final Core CPI y/y,EUR,CPI,low,2026-12-17T10:00:00Z,,2.4%,2.4%,%,forexfactory,https://www.forexfactory.com/calendar/167-ez-final-core-cpi-yy
 EUR.FINAL_CPI_Y_Y,Final CPI y/y,EUR,CPI,low,2026-12-17T10:00:00Z,,3.7%,3.7%,%,forexfactory,https://www.forexfactory.com/calendar/166-ez-final-cpi-yy
 EUR.EU_ECONOMIC_SUMMIT,EU Economic Summit,EUR,OTHER,medium,2026-12-17T11:15:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/369-ez-eu-economic-summit

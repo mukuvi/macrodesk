@@ -295,6 +295,7 @@ EUR.GERMAN_BUBA_MONTHLY_REPORT,German Buba Monthly Report,EUR,OTHER,low,2026-12-
 GBP.CBI_REALIZED_SALES,CBI Realized Sales,GBP,OTHER,low,2026-12-21T11:00:00Z,,8,9,,forexfactory,https://www.forexfactory.com/calendar/329-uk-cbi-realized-sales
 EUR.CONSUMER_CONFIDENCE,Consumer Confidence,EUR,SURVEY,low,2026-12-21T15:00:00Z,,-17,-17,,forexfactory,https://www.forexfactory.com/calendar/336-ez-consumer-confidence
 AUD.MONETARY_POLICY_MEETING_MINUTES,Monetary Policy Meeting Minutes,AUD,OTHER,low,2026-12-22T00:30:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/307-au-monetary-policy-meeting-minutes
+JPY.BOJ_CORE_CPI_Y_Y,BOJ Core CPI y/y,JPY,CPI,low,2026-12-22T05:00:00Z,,,2.3%,%,forexfactory,https://www.forexfactory.com/calendar/631-jn-boj-core-cpi-yy
 GBP.CURRENT_ACCOUNT,Current Account,GBP,OTHER,low,2026-12-22T07:00:00Z,,-20.1B,-19.9B,B,forexfactory,https://www.forexfactory.com/calendar/197-uk-current-account
 GBP.GDP_QOQ,Final GDP q/q,GBP,GROWTH,low,2026-12-22T07:00:00Z,,0.7%,0.7%,%,forexfactory,https://www.forexfactory.com/calendar/35-uk-final-gdp-qq
 GBP.PUBLIC_SECTOR_NET_BORROWING,Public Sector Net Borrowing,GBP,OTHER,low,2026-12-22T07:00:00Z,,10.9B,17.0B,B,forexfactory,https://www.forexfactory.com/calendar/342-uk-public-sector-net-borrowing

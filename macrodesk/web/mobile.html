@@ -315,6 +315,27 @@ async function fetchStaticData() {
   return res.json();
 }
 
+function liveSyncUrl() {
+  if (!STATIC) return "/api/sync";
+  const host = location.hostname;
+  if (host === "mukuvi.tech" || host.endsWith(".mukuvi.tech")) {
+    return "/api/macrodesk/sync";
+  }
+  return null;
+}
+
+async function waitForNewStatic(previous) {
+  const deadline = Date.now() + 120 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    try {
+      const next = await fetchStaticData();
+      if (next.generated_at && next.generated_at !== previous) return next;
+    } catch (err) { /* keep polling while the workflow deploys */ }
+  }
+  return null;
+}
+
 async function loadHealth() {
   try {
     const res = await fetch(cacheBust("/api/health"), { cache: "no-store" });
@@ -621,7 +642,7 @@ function setTab(tab) {
 
 async function refresh(silent = false) {
   const button = $("refresh");
-  if (!silent && button.disabled) return;
+  if (button.disabled) return;
   if (!button.dataset.label) button.dataset.label = button.textContent;
   const label = button.dataset.label;
   if (!silent) {
@@ -631,7 +652,28 @@ async function refresh(silent = false) {
   let done = false;
   try {
     if (STATIC) {
-      STATIC = await fetchStaticData();
+      const previous = STATIC.generated_at;
+      const syncUrl = liveSyncUrl();
+      let next = null;
+      if (!silent && syncUrl) {
+        const syncRes = await fetch(syncUrl, {
+          method: "POST", cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        if (!syncRes.ok) {
+          let message = "sync failed";
+          try {
+            message = (await syncRes.json()).error || message;
+          } catch (err) { /* keep generic message */ }
+          throw new Error(message);
+        }
+        button.textContent = "Syncing...";
+        next = await waitForNewStatic(previous);
+        if (!next) throw new Error("sync is still running — try again in a moment");
+      }
+      if (!next) next = await fetchStaticData();
+      STATIC = next;
       showHealth(STATIC.health);
       if (STATIC.months) rebuildMonths(STATIC.months);
     } else {

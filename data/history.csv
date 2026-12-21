@@ -299,6 +299,7 @@ GBP.CURRENT_ACCOUNT,Current Account,GBP,OTHER,low,2026-12-22T07:00:00Z,,-20.1B,-
 GBP.GDP_QOQ,Final GDP q/q,GBP,GROWTH,low,2026-12-22T07:00:00Z,,0.7%,0.7%,%,forexfactory,https://www.forexfactory.com/calendar/35-uk-final-gdp-qq
 GBP.PUBLIC_SECTOR_NET_BORROWING,Public Sector Net Borrowing,GBP,OTHER,low,2026-12-22T07:00:00Z,,10.9B,17.0B,B,forexfactory,https://www.forexfactory.com/calendar/342-uk-public-sector-net-borrowing
 GBP.REVISED_BUSINESS_INVESTMENT_Q_Q,Revised Business Investment q/q,GBP,OTHER,low,2026-12-22T07:00:00Z,,0.4%,0.4%,%,forexfactory,https://www.forexfactory.com/calendar/187-uk-revised-business-investment-qq
+CNY.FOREIGN_DIRECT_INVESTMENT_YTD_Y,Foreign Direct Investment ytd/y,CNY,OTHER,low,2026-12-22T07:02:00Z,,,-2.4%,%,forexfactory,https://www.forexfactory.com/calendar/457-ch-foreign-direct-investment-ytdy
 USD.ADP_WEEKLY_EMPLOYMENT_CHANGE,ADP Weekly Employment Change,USD,EMPLOYMENT,low,2026-12-22T13:15:00Z,,,1K,K,forexfactory,https://www.forexfactory.com/calendar/929-us-adp-weekly-employment-change
 CAD.NHPI_M_M,NHPI m/m,CAD,OTHER,low,2026-12-22T13:30:00Z,,-0.1%,-0.2%,%,forexfactory,https://www.forexfactory.com/calendar/259-ca-nhpi-mm
 CNY.CB_LEADING_INDEX_M_M,CB Leading Index m/m,CNY,OTHER,low,2026-12-22T14:00:00Z,,,-0.3%,%,forexfactory,https://www.forexfactory.com/calendar/495-ch-cb-leading-index-mm

@@ -41,6 +41,9 @@ jobs:
       - name: Backfill event pages
         run: python -m macrodesk backfill || true
 
+      - name: Fill missing actuals
+        run: python -m macrodesk enrich || true
+
       - name: Build static site
         run: python -m macrodesk export --out site
 

@@ -397,6 +397,49 @@ class DataHealthTests(unittest.TestCase):
         finally:
             con.close()
 
+    def test_history_backfill_row_does_not_mask_last_calendar_sync(self):
+        con = db.connect(":memory:")
+        try:
+            from datetime import datetime, timedelta, timezone
+
+            old = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+            now = db.now_iso()
+            con.execute(
+                "insert into sync_log (ran_at, source, fetched) values (?, 'forexfactory', 10)",
+                (old,),
+            )
+            con.execute(
+                "insert into sync_log (ran_at, source, fetched) values (?, 'ff-history', 0)",
+                (now,),
+            )
+            health = analysis.data_health(con)
+            self.assertEqual(health["last_sync"], old)
+            self.assertEqual(health["last_sync_fetched"], 10)
+            self.assertEqual(health["status"], "LIVE")
+        finally:
+            con.close()
+
+    def test_no_forecast_or_vote_rows_do_not_count_as_missing(self):
+        con = db.connect(":memory:")
+        try:
+            now = db.now_iso()
+            con.execute(
+                "insert into sync_log (ran_at, source, fetched) values (?, 'test', 1)",
+                (now,),
+            )
+            add(con, key="USD.FOMC_STATEMENT", title="FOMC Statement",
+                when="2020-01-01T19:00:00Z", actual=None, forecast=None)
+            add(con, key="GBP.MPC_OFFICIAL_BANK_RATE_VOTES",
+                title="MPC Official Bank Rate Votes", currency="GBP",
+                when="2020-01-02T12:00:00Z", actual=None, forecast=5)
+            health = analysis.data_health(con)
+            self.assertEqual(health["past_high_impact_without_actual"], 0)
+            self.assertEqual(health["status"], "LIVE")
+        finally:
+            con.close()
+
 
 if __name__ == "__main__":
     unittest.main()

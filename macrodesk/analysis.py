@@ -106,12 +106,16 @@ def _weighted_median(values: list[float], weights: list[float]) -> float:
     return ordered[-1][0]
 
 
-def data_health(con: sqlite3.Connection, stale_minutes: int = 45) -> dict:
+def data_health(con: sqlite3.Connection, stale_minutes: int = 180) -> dict:
     """Flag when the calendar sync or the latest print has gone stale.
 
-    The updater runs every 15 minutes. If no sync has landed in 45 minutes,
-    or no new actual in 24 hours while high-impact events were due, something
-    is wrong (feed change, block, workflow dropped) and the page should say so.
+    The updater is scheduled every 15 minutes, but GitHub can delay scheduled
+    runs for hours, so allow a three-hour window before calling the calendar
+    sync stale. History backfill rows (source='ff-history') are excluded: they
+    record page fetches and can log zero rows when ForexFactory blocks them,
+    which must not mask the calendar sync timestamp. A past high-impact print
+    with a published consensus and no actual is stale unless it is a vote
+    breakdown, whose value is a composite string the numeric feed cannot take.
     """
     now = datetime.now(timezone.utc)
 
@@ -125,7 +129,8 @@ def data_health(con: sqlite3.Connection, stale_minutes: int = 45) -> dict:
         return max(0, int((now - moment).total_seconds() // 60))
 
     last_sync = con.execute(
-        "select ran_at, fetched, error from sync_log order by id desc limit 1"
+        "select ran_at, fetched, error from sync_log"
+        " where source != 'ff-history' order by id desc limit 1"
     ).fetchone()
     last_actual = con.execute(
         "select released_at, event_key, title from events where actual is not null"
@@ -133,7 +138,8 @@ def data_health(con: sqlite3.Connection, stale_minutes: int = 45) -> dict:
     ).fetchone()
     due_no_actual = con.execute(
         "select count(*) c from events where actual is null and scheduled_at < ?"
-        " and impact = 'high'",
+        " and impact = 'high' and forecast is not null"
+        " and event_key not like '%VOTES%'",
         (now.strftime("%Y-%m-%dT%H:%M:%SZ"),),
     ).fetchone()["c"]
 

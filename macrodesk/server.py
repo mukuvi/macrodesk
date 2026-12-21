@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import analysis, db, feed
+from . import analysis, db, enrich, feed
 
 WEB = Path(__file__).resolve().parent / "web" / "mobile.html"
 
@@ -45,6 +45,7 @@ ROUTES = [
     "/api/history?key=...",
     "/api/playbook",
     "/api/big4",
+    "/api/sync",
 ]
 
 
@@ -177,9 +178,7 @@ class Handler(BaseHTTPRequestHandler):
                     resolved = con.execute(
                         "select count(*) c from events where actual is not null"
                     ).fetchone()["c"]
-                    last = con.execute(
-                        "select ran_at from sync_log order by id desc limit 1"
-                    ).fetchone()
+                    health = analysis.data_health(con)
                 finally:
                     con.close()
                 return self._json(
@@ -187,18 +186,13 @@ class Handler(BaseHTTPRequestHandler):
                         "ok": True,
                         "events": events,
                         "resolved": resolved,
-                        "last_sync": last["ran_at"] if last else None,
-                        "health": analysis.data_health(con),
+                        "last_sync": health["last_sync"],
+                        "health": health,
                     }
                 )
 
             if path == "/api/sync":
-                con = db.connect()
-                try:
-                    fetched, inserted, updated = feed.sync(con)
-                finally:
-                    con.close()
-                return self._json({"ok": True, "fetched": fetched, "inserted": inserted, "updated": updated})
+                return self._sync()
 
             if path == "/api/events":
                 days, lookback, include_released = _range(param)
@@ -273,6 +267,35 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001 - surface the reason in the response
             return self._error(str(exc), 500)
 
+    def _sync(self) -> None:
+        con = db.connect()
+        try:
+            fetched, inserted, updated = feed.sync(con)
+            try:
+                filled = enrich.fill_missing(con)
+            except Exception:  # noqa: BLE001 - calendar sync still succeeded
+                filled = 0
+            health = analysis.data_health(con)
+        finally:
+            con.close()
+        self._json({
+            "ok": True,
+            "fetched": fetched,
+            "inserted": inserted,
+            "updated": updated,
+            "filled": filled,
+            "health": health,
+        })
+
+    def do_POST(self) -> None:  # noqa: N802 - http.server API
+        path = urllib.parse.urlparse(self.path).path
+        try:
+            if path == "/api/sync":
+                return self._sync()
+            return self._error("not found", 404)
+        except Exception as exc:  # noqa: BLE001
+            return self._error(str(exc), 500)
+
 
 def _sync_loop(interval: int = 300) -> None:
     while True:
@@ -280,6 +303,7 @@ def _sync_loop(interval: int = 300) -> None:
             con = db.connect()
             try:
                 feed.sync(con)
+                enrich.fill_missing(con)
             finally:
                 con.close()
         except Exception:

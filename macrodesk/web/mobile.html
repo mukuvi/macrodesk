@@ -286,13 +286,42 @@ function showHealth(health) {
   const last = health.last_sync ? new Date(health.last_sync) : null;
   const mins = last && !isNaN(last)
     ? Math.max(0, Math.floor((Date.now() - last.getTime()) / 60000)) : null;
-  const limit = health.stale_after_minutes || 45;
+  const limit = health.stale_after_minutes || 180;
   const ok = !!health.ok && mins !== null && mins <= limit;
-  let detail = health.detail;
-  if (mins !== null) detail = `last sync ${mins} min ago · ${detail}`;
+  const parts = [];
+  if (mins === null) parts.push("never synced");
+  else parts.push(`last sync ${mins} min ago`);
+  if (health.sync_error) parts.push(`last sync failed: ${health.sync_error}`);
+  const missing = health.past_high_impact_without_actual || 0;
+  if (missing) parts.push(`${missing} past high-impact releases have no actual`);
+  if (ok && health.last_actual_age_minutes !== null &&
+      health.last_actual_age_minutes !== undefined) {
+    parts.push(`last print ${health.last_actual_age_minutes} min ago`);
+  }
+  let detail = parts.join(" · ");
+  if (!ok && !detail) detail = health.detail || "";
   el.textContent = `${ok ? "● LIVE" : "● STALE"} · ${detail}`;
   el.style.color = ok ? "" : "#b91c1c";
   el.title = detail;
+}
+
+function cacheBust(url) {
+  return url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
+}
+
+async function fetchStaticData() {
+  const res = await fetch(cacheBust(staticUrl()), { cache: "no-store" });
+  if (!res.ok) throw new Error("refresh failed");
+  return res.json();
+}
+
+async function loadHealth() {
+  try {
+    const res = await fetch(cacheBust("/api/health"), { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    showHealth(data.health || data);
+  } catch (err) { /* health is optional */ }
 }
 
 function callOf(card) {
@@ -592,23 +621,40 @@ function setTab(tab) {
 
 async function refresh(silent = false) {
   const button = $("refresh");
-  const label = button.textContent;
+  if (!silent && button.disabled) return;
+  if (!button.dataset.label) button.dataset.label = button.textContent;
+  const label = button.dataset.label;
   if (!silent) {
     button.disabled = true;
     button.textContent = "Refreshing...";
   }
+  let done = false;
   try {
     if (STATIC) {
-      const res = await fetch(staticUrl(), { cache: "no-store" });
-      if (!res.ok) throw new Error("refresh failed");
-      STATIC = await res.json();
+      STATIC = await fetchStaticData();
       showHealth(STATIC.health);
       if (STATIC.months) rebuildMonths(STATIC.months);
     } else {
-      const res = await fetch("/api/months");
+      if (!silent) {
+        const syncRes = await fetch(cacheBust("/api/sync"), {
+          method: "POST", cache: "no-store",
+        });
+        if (!syncRes.ok) {
+          let message = "sync failed";
+          try {
+            message = (await syncRes.json()).error || message;
+          } catch (err) { /* keep generic message */ }
+          throw new Error(message);
+        }
+        const result = await syncRes.json();
+        if (result.health) showHealth(result.health);
+      }
+      await loadHealth();
+      const res = await fetch(cacheBust("/api/months"), { cache: "no-store" });
       if (res.ok) rebuildMonths((await res.json()).months || []);
     }
     await load();
+    done = true;
   } catch (err) {
     if (!silent) {
       $("calendar-detail").innerHTML =
@@ -617,7 +663,12 @@ async function refresh(silent = false) {
   } finally {
     if (!silent) {
       button.disabled = false;
-      button.textContent = label;
+      button.textContent = done ? "Refreshed ✓" : label;
+      if (done) {
+        setTimeout(() => {
+          if (!button.disabled) button.textContent = label;
+        }, 1200);
+      }
     }
   }
 }
@@ -626,21 +677,19 @@ async function boot() {
   setupControls();
   bindRows();
   try {
-    const res = await fetch(staticUrl(), { cache: "no-store" });
-    if (res.ok) {
-      STATIC = await res.json();
-      showHealth(STATIC.health);
-      setupMonths(STATIC.months || []);
-      await load();
-      setInterval(() => refresh(true), 60 * 1000);
-      return;
-    }
+    STATIC = await fetchStaticData();
+    showHealth(STATIC.health);
+    setupMonths(STATIC.months || []);
+    await load();
+    setInterval(() => refresh(true), 60 * 1000);
+    return;
   } catch (err) { /* fall back to the live API */ }
 
   try {
-    const res = await fetch("/api/months");
+    const res = await fetch(cacheBust("/api/months"), { cache: "no-store" });
     if (!res.ok) throw new Error("months unavailable");
     const data = await res.json();
+    await loadHealth();
     setupMonths(data.months || []);
     await load();
     setInterval(() => refresh(true), 60000);

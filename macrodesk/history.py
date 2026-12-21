@@ -7,6 +7,7 @@ exactly the data the surprise maths needs. This module parses those tables.
 
 from __future__ import annotations
 
+import html
 import re
 import sqlite3
 import urllib.request
@@ -102,19 +103,26 @@ _TAG = re.compile(r"<[^>]+>")
 
 
 def fetch(path: str, timeout: float = 20.0) -> str:
+    # Pin the page timezone to New York so the history table dates line up
+    # with the spec hours in SPECS (ForexFactory otherwise uses the caller's
+    # IP timezone, which shifts Asia/Pacific releases by a day).
     request = urllib.request.Request(
-        BASE + path, headers={"User-Agent": USER_AGENT}
+        BASE + path,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Cookie": "fftimezone=America/New_York",
+        },
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         raw = response.read()
-    html = raw.decode("windows-1252", "replace")
-    if "<title>Just a moment" in html or html.lstrip().startswith("<html><head><title>Just"):
+    page = raw.decode("windows-1252", "replace")
+    if "<title>Just a moment" in page or page.lstrip().startswith("<html><head><title>Just"):
         raise RuntimeError("ForexFactory returned a browser challenge; retry later")
-    return html
+    return page
 
 
 def _text(fragment: str) -> str:
-    return re.sub(r"\s+", " ", _TAG.sub(" ", fragment)).strip()
+    return re.sub(r"\s+", " ", _TAG.sub(" ", html.unescape(fragment))).strip()
 
 
 def _cell(row: str, name: str) -> str:
@@ -332,4 +340,11 @@ def backfill(con: sqlite3.Connection, only: set[str] | None = None) -> list[dict
          sum(item["updated"] for item in summary)),
     )
     con.commit()
+    # TradingView fills prints when ForexFactory blocks the history pages.
+    try:
+        from . import enrich
+
+        enrich.fill_missing(con)
+    except Exception:  # noqa: BLE001 - fallback must not break the backfill
+        pass
     return summary

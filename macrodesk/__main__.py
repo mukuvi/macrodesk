@@ -10,7 +10,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import analysis, db, feed, history, importer, parse, server
+from . import analysis, db, enrich, feed, history, importer, parse, server
 
 
 def _json(payload: object) -> None:
@@ -21,9 +21,21 @@ def cmd_sync(args: argparse.Namespace) -> int:
     con = db.connect()
     try:
         fetched, inserted, updated = feed.sync(con, args.url)
+        filled = enrich.fill_missing(con)
     finally:
         con.close()
-    print(f"fetched {fetched} events · inserted {inserted} · updated {updated}")
+    print(f"fetched {fetched} events · inserted {inserted} · updated {updated}"
+          f" · filled {filled} actuals")
+    return 0
+
+
+def cmd_enrich(args: argparse.Namespace) -> int:
+    con = db.connect()
+    try:
+        filled = enrich.fill_missing(con, days_back=args.days)
+    finally:
+        con.close()
+    print(f"filled {filled} missing actuals")
     return 0
 
 
@@ -411,10 +423,14 @@ def build_parser() -> argparse.ArgumentParser:
     news.set_defaults(func=cmd_news)
 
     health = sub.add_parser("health", help="check sync/data freshness")
-    health.add_argument("--stale", type=int, default=45,
+    health.add_argument("--stale", type=int, default=180,
                         help="minutes after which a missing sync is stale")
     health.add_argument("--json", action="store_true")
     health.set_defaults(func=cmd_health)
+
+    enrich_cmd = sub.add_parser("enrich", help="fill missing actuals from TradingView")
+    enrich_cmd.add_argument("--days", type=int, default=30)
+    enrich_cmd.set_defaults(func=cmd_enrich)
 
     srv = sub.add_parser("serve", help="run the JSON API (no UI)")
     srv.add_argument("--host", default="127.0.0.1")

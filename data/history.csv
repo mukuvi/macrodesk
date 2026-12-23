@@ -312,14 +312,15 @@ EUR.GERMAN_IMPORT_PRICES_M_M,German Import Prices m/m,EUR,OTHER,low,2026-12-23T0
 CNY.FOREIGN_DIRECT_INVESTMENT_YTD_Y,Foreign Direct Investment ytd/y,CNY,OTHER,low,2026-12-23T07:02:00Z,,,-2.4%,%,forexfactory,https://www.forexfactory.com/calendar/457-ch-foreign-direct-investment-ytdy
 CHF.UBS_ECONOMIC_EXPECTATIONS,UBS Economic Expectations,CHF,OTHER,low,2026-12-23T09:00:00Z,,,2.3,,forexfactory,https://www.forexfactory.com/calendar/315-sz-ubs-economic-expectations
 CAD.GDP_M_M,GDP m/m,CAD,GROWTH,high,2026-12-23T13:30:00Z,,0.2%,-0.3%,%,forexfactory,https://www.forexfactory.com/calendar/29-ca-gdp-mm
-USD.CORE_PCE_MOM,Core PCE Price Index m/m,USD,PCE,high,2026-12-23T13:30:00Z,,0.2%,0.3%,%,forexfactory,https://www.forexfactory.com/calendar/85-us-core-pce-price-index-mm
+USD.CORE_PCE_MOM,Core PCE Price Index m/m,USD,PCE,high,2026-12-23T13:30:00Z,0.2%,0.2%,0.3%,%,forexfactory,https://www.forexfactory.com/calendar/85-us-core-pce-price-index-mm
 USD.GDP_QOQ,Final GDP q/q,USD,GROWTH,high,2026-12-23T13:30:00Z,,4.3%,4.3%,%,forexfactory,https://www.forexfactory.com/calendar/28-us-final-gdp-qq
 USD.FINAL_GDP_PRICE_INDEX_Q_Q,Final GDP Price Index q/q,USD,GROWTH,medium,2026-12-23T13:30:00Z,,1.9%,1.9%,%,forexfactory,https://www.forexfactory.com/calendar/46-us-final-gdp-price-index-qq
 USD.CORE_DURABLE_GOODS_ORDERS_M_M,Core Durable Goods Orders m/m,USD,OTHER,low,2026-12-23T13:30:00Z,,0.4%,0.5%,%,forexfactory,https://www.forexfactory.com/calendar/350-us-core-durable-goods-orders-mm
-USD.DURABLE_GOODS_ORDERS_M_M,Durable Goods Orders m/m,USD,OTHER,low,2026-12-23T13:30:00Z,,-0.7%,0.2%,%,forexfactory,https://www.forexfactory.com/calendar/349-us-durable-goods-orders-mm
-USD.PERSONAL_INCOME_M_M,Personal Income m/m,USD,OTHER,low,2026-12-23T13:30:00Z,,0.3%,0.7%,%,forexfactory,https://www.forexfactory.com/calendar/360-us-personal-income-mm
-USD.PERSONAL_SPENDING_M_M,Personal Spending m/m,USD,OTHER,low,2026-12-23T13:30:00Z,,0.3%,0.3%,%,forexfactory,https://www.forexfactory.com/calendar/356-us-personal-spending-mm
-USD.NEW_HOME_SALES,New Home Sales,USD,OTHER,low,2026-12-23T15:00:00Z,,655K,701K,K,forexfactory,https://www.forexfactory.com/calendar/231-us-new-home-sales
+USD.DURABLE_GOODS_ORDERS_M_M,Durable Goods Orders m/m,USD,OTHER,low,2026-12-23T13:30:00Z,-1.6%,-0.7%,0.2%,%,forexfactory,https://www.forexfactory.com/calendar/349-us-durable-goods-orders-mm
+USD.PERSONAL_INCOME_M_M,Personal Income m/m,USD,OTHER,low,2026-12-23T13:30:00Z,0.3%,0.3%,0.7%,%,forexfactory,https://www.forexfactory.com/calendar/360-us-personal-income-mm
+USD.PERSONAL_SPENDING_M_M,Personal Spending m/m,USD,OTHER,low,2026-12-23T13:30:00Z,0.4%,0.3%,0.3%,%,forexfactory,https://www.forexfactory.com/calendar/356-us-personal-spending-mm
+USD.JOBLESS_CLAIMS,Unemployment Claims,USD,EMPLOYMENT,low,2026-12-23T13:30:00Z,,190K,181K,K,forexfactory,https://www.forexfactory.com/calendar/11-us-unemployment-claims
+USD.NEW_HOME_SALES,New Home Sales,USD,OTHER,low,2026-12-23T15:00:00Z,1K,655K,701K,K,forexfactory,https://www.forexfactory.com/calendar/231-us-new-home-sales
 USD.CRUDE_OIL_INVENTORIES,Crude Oil Inventories,USD,OTHER,low,2026-12-23T15:30:00Z,,-0.9M,-2.1M,M,forexfactory,https://www.forexfactory.com/calendar/10-us-crude-oil-inventories
 USD.NATURAL_GAS_STORAGE,Natural Gas Storage,USD,OTHER,low,2026-12-23T17:00:00Z,,-100.0B,-55.0B,B,forexfactory,https://www.forexfactory.com/calendar/26-us-natural-gas-storage
 CAD.BOC_SUMMARY_OF_DELIBERATIONS,BOC Summary of Deliberations,CAD,OTHER,low,2026-12-23T18:30:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/891-ca-boc-summary-of-deliberations

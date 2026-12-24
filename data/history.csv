@@ -326,6 +326,7 @@ USD.NATURAL_GAS_STORAGE,Natural Gas Storage,USD,OTHER,low,2026-12-23T17:00:00Z,,
 CAD.BOC_SUMMARY_OF_DELIBERATIONS,BOC Summary of Deliberations,CAD,OTHER,low,2026-12-23T18:30:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/891-ca-boc-summary-of-deliberations
 JPY.SPPI_Y_Y,SPPI y/y,JPY,PPI,low,2026-12-23T23:50:00Z,,4.0%,4.2%,%,forexfactory,https://www.forexfactory.com/calendar/176-jn-sppi-yy
 JPY.BOJ_GOV_UEDA_SPEAKS,BOJ Gov Ueda Speaks,JPY,OTHER,high,2026-12-24T01:05:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/892-jn-boj-gov-ueda-speaks
+JPY.BOJ_GOV_UEDA_SPEAKS,BOJ Gov Ueda Speaks,JPY,OTHER,high,2026-12-24T03:44:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/892-jn-boj-gov-ueda-speaks
 EUR.GERMAN_BANK_HOLIDAY,German Bank Holiday,EUR,OTHER,holiday,2026-12-24T07:02:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/391-ge-bank-holiday
 CNY.FOREIGN_DIRECT_INVESTMENT_YTD_Y,Foreign Direct Investment ytd/y,CNY,OTHER,low,2026-12-24T07:02:00Z,,,-2.4%,%,forexfactory,https://www.forexfactory.com/calendar/457-ch-foreign-direct-investment-ytdy
 USD.JOBLESS_CLAIMS,Unemployment Claims,USD,EMPLOYMENT,low,2026-12-24T13:30:00Z,,190K,181K,K,forexfactory,https://www.forexfactory.com/calendar/11-us-unemployment-claims
@@ -337,6 +338,7 @@ JPY.HOUSING_STARTS_Y_Y,Housing Starts y/y,JPY,OTHER,low,2026-12-25T05:00:00Z,,0.
 CHF.BANK_HOLIDAY,Bank Holiday,CHF,OTHER,holiday,2026-12-25T07:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/392-sz-bank-holiday
 EUR.FRENCH_BANK_HOLIDAY,French Bank Holiday,EUR,OTHER,holiday,2026-12-25T07:01:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/396-fr-bank-holiday
 EUR.GERMAN_BANK_HOLIDAY,German Bank Holiday,EUR,OTHER,holiday,2026-12-25T07:02:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/391-ge-bank-holiday
+CNY.FOREIGN_DIRECT_INVESTMENT_YTD_Y,Foreign Direct Investment ytd/y,CNY,OTHER,low,2026-12-25T07:02:00Z,,,-2.4%,%,forexfactory,https://www.forexfactory.com/calendar/457-ch-foreign-direct-investment-ytdy
 EUR.ITALIAN_BANK_HOLIDAY,Italian Bank Holiday,EUR,OTHER,holiday,2026-12-25T07:03:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/397-it-bank-holiday
 GBP.BANK_HOLIDAY,Bank Holiday,GBP,OTHER,holiday,2026-12-25T08:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/390-uk-bank-holiday
 CAD.BANK_HOLIDAY,Bank Holiday,CAD,OTHER,holiday,2026-12-25T13:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/389-ca-bank-holiday

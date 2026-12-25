@@ -334,7 +334,7 @@ NZD.BANK_HOLIDAY,Bank Holiday,NZD,OTHER,holiday,2026-12-24T20:00:00Z,,,,,forexfa
 AUD.BANK_HOLIDAY,Bank Holiday,AUD,OTHER,holiday,2026-12-24T21:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/394-au-bank-holiday
 JPY.TOKYO_CORE_CPI_Y_Y,Tokyo Core CPI y/y,JPY,CPI,medium,2026-12-24T23:30:00Z,3.1%,3.2%,2.9%,%,forexfactory,https://www.forexfactory.com/calendar/175-jn-tokyo-core-cpi-yy
 JPY.UNEMPLOYMENT,Unemployment Rate,JPY,EMPLOYMENT,low,2026-12-24T23:30:00Z,2.5%,2.4%,2.4%,%,forexfactory,https://www.forexfactory.com/calendar/63-jn-unemployment-rate
-JPY.HOUSING_STARTS_Y_Y,Housing Starts y/y,JPY,OTHER,low,2026-12-25T05:00:00Z,,0.5%,-10.0%,%,forexfactory,https://www.forexfactory.com/calendar/228-jn-housing-starts-yy
+JPY.HOUSING_STARTS_Y_Y,Housing Starts y/y,JPY,OTHER,low,2026-12-25T05:00:00Z,4.9%,0.5%,-10.0%,%,forexfactory,https://www.forexfactory.com/calendar/228-jn-housing-starts-yy
 CHF.BANK_HOLIDAY,Bank Holiday,CHF,OTHER,holiday,2026-12-25T07:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/392-sz-bank-holiday
 EUR.FRENCH_BANK_HOLIDAY,French Bank Holiday,EUR,OTHER,holiday,2026-12-25T07:01:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/396-fr-bank-holiday
 EUR.GERMAN_BANK_HOLIDAY,German Bank Holiday,EUR,OTHER,holiday,2026-12-25T07:02:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/391-ge-bank-holiday

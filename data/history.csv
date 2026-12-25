@@ -332,8 +332,8 @@ CNY.FOREIGN_DIRECT_INVESTMENT_YTD_Y,Foreign Direct Investment ytd/y,CNY,OTHER,lo
 USD.JOBLESS_CLAIMS,Unemployment Claims,USD,EMPLOYMENT,low,2026-12-24T13:30:00Z,,190K,181K,K,forexfactory,https://www.forexfactory.com/calendar/11-us-unemployment-claims
 NZD.BANK_HOLIDAY,Bank Holiday,NZD,OTHER,holiday,2026-12-24T20:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/395-nz-bank-holiday
 AUD.BANK_HOLIDAY,Bank Holiday,AUD,OTHER,holiday,2026-12-24T21:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/394-au-bank-holiday
-JPY.TOKYO_CORE_CPI_Y_Y,Tokyo Core CPI y/y,JPY,CPI,medium,2026-12-24T23:30:00Z,,3.2%,2.9%,%,forexfactory,https://www.forexfactory.com/calendar/175-jn-tokyo-core-cpi-yy
-JPY.UNEMPLOYMENT,Unemployment Rate,JPY,EMPLOYMENT,low,2026-12-24T23:30:00Z,,2.4%,2.4%,%,forexfactory,https://www.forexfactory.com/calendar/63-jn-unemployment-rate
+JPY.TOKYO_CORE_CPI_Y_Y,Tokyo Core CPI y/y,JPY,CPI,medium,2026-12-24T23:30:00Z,3.1%,3.2%,2.9%,%,forexfactory,https://www.forexfactory.com/calendar/175-jn-tokyo-core-cpi-yy
+JPY.UNEMPLOYMENT,Unemployment Rate,JPY,EMPLOYMENT,low,2026-12-24T23:30:00Z,2.5%,2.4%,2.4%,%,forexfactory,https://www.forexfactory.com/calendar/63-jn-unemployment-rate
 JPY.HOUSING_STARTS_Y_Y,Housing Starts y/y,JPY,OTHER,low,2026-12-25T05:00:00Z,,0.5%,-10.0%,%,forexfactory,https://www.forexfactory.com/calendar/228-jn-housing-starts-yy
 CHF.BANK_HOLIDAY,Bank Holiday,CHF,OTHER,holiday,2026-12-25T07:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/392-sz-bank-holiday
 EUR.FRENCH_BANK_HOLIDAY,French Bank Holiday,EUR,OTHER,holiday,2026-12-25T07:01:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/396-fr-bank-holiday

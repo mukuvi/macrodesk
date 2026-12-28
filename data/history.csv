@@ -353,6 +353,7 @@ GBP.BANK_HOLIDAY,Bank Holiday,GBP,OTHER,holiday,2026-12-28T08:00:00Z,,,,,forexfa
 CAD.BANK_HOLIDAY,Bank Holiday,CAD,OTHER,holiday,2026-12-28T13:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/389-ca-bank-holiday
 USD.GOODS_TRADE_BALANCE,Goods Trade Balance,USD,OTHER,low,2026-12-28T13:30:00Z,,-145.7B,-149.5B,B,forexfactory,https://www.forexfactory.com/calendar/625-us-goods-trade-balance
 USD.PRELIM_WHOLESALE_INVENTORIES_M_M,Prelim Wholesale Inventories m/m,USD,OTHER,low,2026-12-28T13:30:00Z,,0.5%,0.9%,%,forexfactory,https://www.forexfactory.com/calendar/642-us-prelim-wholesale-inventories-mm
+USD.PRESIDENT_TRUMP_SPEAKS,President Trump Speaks,USD,OTHER,medium,2026-12-28T14:30:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/645-us-president-trump-speaks
 USD.HPI_M_M,HPI m/m,USD,OTHER,low,2026-12-29T14:00:00Z,,0.1%,0.0%,%,forexfactory,https://www.forexfactory.com/calendar/239-us-hpi-mm
 USD.S_P_CS_COMPOSITE_20_HPI_Y_Y,S&P/CS Composite-20 HPI y/y,USD,OTHER,low,2026-12-29T14:00:00Z,,2.4%,2.6%,%,forexfactory,https://www.forexfactory.com/calendar/240-us-spcs-composite-20-hpi-yy
 USD.API_WEEKLY_STATISTICAL_BULLETIN,API Weekly Statistical Bulletin,USD,OTHER,low,2026-12-29T21:30:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/754-us-api-weekly-statistical-bulletin

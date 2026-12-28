@@ -348,7 +348,7 @@ NZD.BANK_HOLIDAY,Bank Holiday,NZD,OTHER,holiday,2026-12-27T20:00:00Z,,,,,forexfa
 AUD.BANK_HOLIDAY,Bank Holiday,AUD,OTHER,holiday,2026-12-27T21:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/394-au-bank-holiday
 JPY.BOJ_SUMMARY_OF_OPINIONS,BOJ Summary of Opinions,JPY,OTHER,low,2026-12-27T23:50:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/633-jn-boj-summary-of-opinions
 JPY.PRELIM_INDUSTRIAL_PRODUCTION_M_M,Prelim Industrial Production m/m,JPY,OTHER,low,2026-12-27T23:50:00Z,,1.3%,-1.6%,%,forexfactory,https://www.forexfactory.com/calendar/225-jn-prelim-industrial-production-mm
-JPY.RETAIL_SALES_Y_Y,Retail Sales y/y,JPY,CONSUMER,low,2026-12-27T23:50:00Z,,2.7%,3.6%,%,forexfactory,https://www.forexfactory.com/calendar/115-jn-retail-sales-yy
+JPY.RETAIL_SALES_Y_Y,Retail Sales y/y,JPY,CONSUMER,low,2026-12-27T23:50:00Z,2.2%,2.7%,3.6%,%,forexfactory,https://www.forexfactory.com/calendar/115-jn-retail-sales-yy
 GBP.BANK_HOLIDAY,Bank Holiday,GBP,OTHER,holiday,2026-12-28T08:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/390-uk-bank-holiday
 CAD.BANK_HOLIDAY,Bank Holiday,CAD,OTHER,holiday,2026-12-28T13:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/389-ca-bank-holiday
 USD.GOODS_TRADE_BALANCE,Goods Trade Balance,USD,OTHER,low,2026-12-28T13:30:00Z,,-145.7B,-149.5B,B,forexfactory,https://www.forexfactory.com/calendar/625-us-goods-trade-balance

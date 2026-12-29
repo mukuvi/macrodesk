@@ -357,19 +357,19 @@ USD.PRESIDENT_TRUMP_SPEAKS,President Trump Speaks,USD,OTHER,medium,2026-12-28T14
 USD.HPI_M_M,HPI m/m,USD,OTHER,low,2026-12-29T14:00:00Z,,0.1%,0.0%,%,forexfactory,https://www.forexfactory.com/calendar/239-us-hpi-mm
 USD.S_P_CS_COMPOSITE_20_HPI_Y_Y,S&P/CS Composite-20 HPI y/y,USD,OTHER,low,2026-12-29T14:00:00Z,,2.4%,2.6%,%,forexfactory,https://www.forexfactory.com/calendar/240-us-spcs-composite-20-hpi-yy
 USD.API_WEEKLY_STATISTICAL_BULLETIN,API Weekly Statistical Bulletin,USD,OTHER,low,2026-12-29T21:30:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/754-us-api-weekly-statistical-bulletin
-GBP.NATIONWIDE_HPI_M_M,Nationwide HPI m/m,GBP,OTHER,low,2026-12-30T07:00:00Z,,,-0.2%,%,forexfactory,https://www.forexfactory.com/calendar/242-uk-nationwide-hpi-mm
+GBP.NATIONWIDE_HPI_M_M,Nationwide HPI m/m,GBP,OTHER,low,2026-12-30T07:00:00Z,,-0.1%,-0.2%,%,forexfactory,https://www.forexfactory.com/calendar/242-uk-nationwide-hpi-mm
 CHF.KOF_ECONOMIC_BAROMETER,KOF Economic Barometer,CHF,OTHER,low,2026-12-30T08:00:00Z,,105.6,106.1,,forexfactory,https://www.forexfactory.com/calendar/301-sz-kof-economic-barometer
 EUR.SPANISH_FLASH_CPI_Y_Y,Spanish Flash CPI y/y,EUR,CPI,low,2026-12-30T08:00:00Z,,3.7%,4.1%,%,forexfactory,https://www.forexfactory.com/calendar/592-sp-flash-cpi-yy
 EUR.M3_MONEY_SUPPLY_Y_Y,M3 Money Supply y/y,EUR,OTHER,low,2026-12-30T09:00:00Z,,3.5%,3.6%,%,forexfactory,https://www.forexfactory.com/calendar/375-ez-m3-money-supply-yy
 EUR.PRIVATE_LOANS_Y_Y,Private Loans y/y,EUR,OTHER,low,2026-12-30T09:00:00Z,,3.1%,3.1%,%,forexfactory,https://www.forexfactory.com/calendar/365-ez-private-loans-yy
-USD.CHICAGO_PMI,Chicago PMI,USD,SURVEY,low,2026-12-30T14:45:00Z,,56.1,57.4,,forexfactory,https://www.forexfactory.com/calendar/189-us-chicago-pmi
+USD.CHICAGO_PMI,Chicago PMI,USD,SURVEY,low,2026-12-30T14:45:00Z,,56.2,57.4,,forexfactory,https://www.forexfactory.com/calendar/189-us-chicago-pmi
 USD.CRUDE_OIL_INVENTORIES,Crude Oil Inventories,USD,OTHER,low,2026-12-30T15:30:00Z,,,0.8M,M,forexfactory,https://www.forexfactory.com/calendar/10-us-crude-oil-inventories
 USD.FOMC_MEETING_MINUTES,FOMC Meeting Minutes,USD,RATES,high,2026-12-30T19:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/304-us-fomc-meeting-minutes
 JPY.BANK_HOLIDAY,Bank Holiday,JPY,OTHER,holiday,2026-12-31T00:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/393-jn-bank-holiday
-CNY.MANUFACTURING_PMI,Manufacturing PMI,CNY,SURVEY,low,2026-12-31T01:30:00Z,,49.3,49.4,,forexfactory,https://www.forexfactory.com/calendar/449-ch-manufacturing-pmi
+CNY.MANUFACTURING_PMI,Manufacturing PMI,CNY,SURVEY,low,2026-12-31T01:30:00Z,,49.4,49.4,,forexfactory,https://www.forexfactory.com/calendar/449-ch-manufacturing-pmi
 CNY.NON_MANUFACTURING_PMI,Non-Manufacturing PMI,CNY,SURVEY,low,2026-12-31T01:30:00Z,,49.7,49.7,,forexfactory,https://www.forexfactory.com/calendar/520-ch-non-manufacturing-pmi
 EUR.GERMAN_BANK_HOLIDAY,German Bank Holiday,EUR,OTHER,holiday,2026-12-31T07:02:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/391-ge-bank-holiday
-USD.JOBLESS_CLAIMS,Unemployment Claims,USD,EMPLOYMENT,low,2026-12-31T13:30:00Z,,189K,181K,K,forexfactory,https://www.forexfactory.com/calendar/11-us-unemployment-claims
+USD.JOBLESS_CLAIMS,Unemployment Claims,USD,EMPLOYMENT,low,2026-12-31T13:30:00Z,,188K,181K,K,forexfactory,https://www.forexfactory.com/calendar/11-us-unemployment-claims
 USD.NATURAL_GAS_STORAGE,Natural Gas Storage,USD,OTHER,low,2026-12-31T15:30:00Z,,,-101.0B,B,forexfactory,https://www.forexfactory.com/calendar/26-us-natural-gas-storage
 NZD.BANK_HOLIDAY,Bank Holiday,NZD,OTHER,holiday,2026-12-31T20:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/395-nz-bank-holiday
 AUD.BANK_HOLIDAY,Bank Holiday,AUD,OTHER,holiday,2026-12-31T21:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/394-au-bank-holiday

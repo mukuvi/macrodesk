@@ -382,6 +382,7 @@ EUR.ITALIAN_BANK_HOLIDAY,Italian Bank Holiday,EUR,OTHER,holiday,2027-01-01T07:03
 GBP.BANK_HOLIDAY,Bank Holiday,GBP,OTHER,holiday,2027-01-01T08:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/390-uk-bank-holiday
 CAD.BANK_HOLIDAY,Bank Holiday,CAD,OTHER,holiday,2027-01-01T13:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/389-ca-bank-holiday
 USD.BANK_HOLIDAY,Bank Holiday,USD,OTHER,holiday,2027-01-01T13:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/370-us-bank-holiday
+USD.PRESIDENT_TRUMP_SPEAKS,President Trump Speaks,USD,OTHER,medium,2027-01-02T14:00:00Z,,,,,forexfactory,https://www.forexfactory.com/calendar/645-us-president-trump-speaks
 USD.NFP,Non-Farm Employment Change,USD,EMPLOYMENT,high,2027-01-08T13:30:00Z,,,,,ff-upcoming,https://www.forexfactory.com/calendar/66-us-non-farm-employment-change
 USD.CPI_MOM,CPI m/m,USD,CPI,high,2027-01-13T13:30:00Z,,,,,ff-upcoming,https://www.forexfactory.com/calendar/78-us-cpi-mm
 USD.CORE_CPI_MOM,Core CPI m/m,USD,CPI,high,2027-01-13T13:30:00Z,,,,,ff-upcoming,https://www.forexfactory.com/calendar/79-us-core-cpi-mm

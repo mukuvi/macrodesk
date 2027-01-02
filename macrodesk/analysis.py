@@ -528,6 +528,7 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
     unit = row["unit"] or ""
     forecast = row["forecast"]
     actual = row["actual"]
+    previous = row["previous"]
 
     # Include the current row when released so the newest print shows in the
     # history table. Upcoming rows have no actual, so resolved_rows skips them.
@@ -537,6 +538,9 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
             if hist["unit"]:
                 unit = hist["unit"]
                 break
+
+    if previous is None and history_rows:
+        previous = history_rows[-1]["actual"]
 
     threshold = meaningful(unit, forecast)
     history_surprises = [float(r["actual"]) - float(r["forecast"]) for r in history_rows]
@@ -555,6 +559,7 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
     result = {
         **_row_dict(row),
         "unit": unit,
+        "previous": previous,
         "scheduled_local": _to_local(row["scheduled_at"], tz),
         "timezone": tz,
         "state": "released" if actual is not None else "upcoming",

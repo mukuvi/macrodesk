@@ -63,7 +63,7 @@ def _upsert(con: sqlite3.Connection, row: dict, now: str) -> bool:
 
     existing = con.execute(
         "select id, actual_raw, released_at from events"
-        " where event_key = ? and scheduled_at = ? and source = 'forexfactory'",
+        " where event_key = ? and scheduled_at = ? and source in ('forexfactory', 'ff-upcoming')",
         (key, scheduled),
     ).fetchone()
 

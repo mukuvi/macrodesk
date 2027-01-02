@@ -198,6 +198,11 @@ def projection(con: sqlite3.Connection, row: sqlite3.Row, min_samples: int = 3) 
     forecast = row["forecast"]
     category = _event_category(row)
     rows = resolved_rows(con, row["event_key"], exclude_id=row["id"])
+    if not unit:
+        for hist in reversed(rows):
+            if hist["unit"]:
+                unit = hist["unit"]
+                break
     surprises = [float(r["actual"]) - float(r["forecast"]) for r in rows]
     samples = len(surprises)
 
@@ -436,6 +441,11 @@ def news_brief(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nair
     """A plain-language news brief for an event (released or upcoming)."""
     slug = catalog.slug_of(row["event_key"])
     unit = row["unit"] or ""
+    if not unit:
+        for hist in reversed(resolved_rows(con, row["event_key"], exclude_id=row["id"])):
+            if hist["unit"]:
+                unit = hist["unit"]
+                break
     forecast = row["forecast"]
     actual = row["actual"]
     previous = row["previous"]
@@ -518,11 +528,17 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
     unit = row["unit"] or ""
     forecast = row["forecast"]
     actual = row["actual"]
-    threshold = meaningful(unit, forecast)
 
     # Include the current row when released so the newest print shows in the
     # history table. Upcoming rows have no actual, so resolved_rows skips them.
     history_rows = resolved_rows(con, row["event_key"])
+    if not unit:
+        for hist in reversed(history_rows):
+            if hist["unit"]:
+                unit = hist["unit"]
+                break
+
+    threshold = meaningful(unit, forecast)
     history_surprises = [float(r["actual"]) - float(r["forecast"]) for r in history_rows]
     history = [
         {
@@ -538,6 +554,7 @@ def playbook(con: sqlite3.Connection, row: sqlite3.Row, tz: str = "Africa/Nairob
 
     result = {
         **_row_dict(row),
+        "unit": unit,
         "scheduled_local": _to_local(row["scheduled_at"], tz),
         "timezone": tz,
         "state": "released" if actual is not None else "upcoming",
